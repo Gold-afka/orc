@@ -1,0 +1,37 @@
+# OrçaObra - passagem do projeto (29/11/2026)
+
+## Instruções para o Claude que vai continuar
+- Responder em português do Brasil.
+- Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
+- NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, ui4 (.js).
+- Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
+  (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
+  Publicar primeiro como privado.
+
+## Restrições técnicas
+- Não usar alert/confirm. Downloads passam por claude.use('downloads').
+- PDF.js 4.10.38 é carregado do cdnjs para ler projetos.
+- Armazenamento: IndexedDB "orcaobra", store "kv": chaves "state", "sinapi", "extlist" e "base:<id>".
+- Manter a compatibilidade com dados e backups antigos (função migrate).
+
+## O que o app já faz
+- Orçamento tipo planilha, preço manual, serviços próprios, insumos e composições.
+- Importação da SINAPI oficial; BDI pela fórmula do Acórdão TCU 2.622/2013; impostos.
+- PDF com logo e dados da empresa e do cliente; botões de WhatsApp e Gmail; % por item.
+- Colunas de material e mão de obra, visualização separada e planilhas XLSX.
+- Leitura de arquivos de projeto, IA de Obra e memorial descritivo por ambiente.
+- Aba "Bases estaduais": 33 cadastros e importador .xlsx/.csv/.zip.
+
+## Pontos de atenção
+- Preços do catálogo MODELO são estimativas, não preços oficiais.
+- Preços oficiais não vêm embutidos: o usuário importa os arquivos dos órgãos.
+- A leitura de projetos tem limites que variam por formato; conferir sempre os quantitativos e ler o código (project.js).
+- O importador de bases foi testado só com planilhas fictícias, não com arquivos oficiais.
+- O link publicado não foi testado manualmente.
+- Várias bases estão sem link oficial conferido. CDHU e EMOP podem ter acesso pago (não confirmado).
+- Não confirmado de forma independente o uso do SINAPI informado para BA, PE, PB, RN, PR e RS.
+- Composições analíticas das bases estaduais não são importadas.
+- Leitura de projetos e sugestões da IA usam só MODELO e serviços próprios.
+- Bases estaduais e SINAPI não entram no backup.
+- Os testes automáticos antigos não estão neste pacote.
