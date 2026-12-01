@@ -4,7 +4,7 @@
 - Responder em português do Brasil.
 - Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
 - NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
-  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, ui4 (.js).
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, ui4, clients (.js).
 - Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
   (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
   Publicar primeiro como privado.
@@ -35,3 +35,10 @@
 - Leitura de projetos e sugestões da IA usam só MODELO e serviços próprios.
 - Bases estaduais e SINAPI não entram no backup.
 - Os testes automáticos antigos não estão neste pacote.
+
+## Fase 1 (01/12/2026): clientes, versões e controle de alterações (clients.js)
+- S.clients (cadastro), S.versions[idOrç] (cópias JSON), S.audit[idOrç] (registro), S.trash (lixeira). Tudo entra no backup.
+- Orçamento ganhou clientId, status (rasc/env/neg/apr/rec), archived, created, updated. migrateClients() cria os clientes a partir dos nomes nos orçamentos antigos.
+- commit(prefixo) chama auditDiff(), que compara o estado anterior com o atual e registra as diferenças (agrupa alterações seguidas da mesma pessoa em até 2 min).
+- Nome de quem usa: chave "user" no IndexedDB, só no navegador (não vai no backup).
+- Ao marcar "Enviado ao cliente" o app salva uma versão automática.
