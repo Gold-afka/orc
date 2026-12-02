@@ -328,9 +328,10 @@ function buildPDF(b,R,opt){
   const ix=id=>cols.findIndex(k=>k.id===id);
   const cell=(i,s,yy,o={})=>{const k=cols[i];text(k.a==='r'?k.x+k.w-3:k.a==='c'?k.x+k.w/2:k.x+3,yy,s,Object.assign({align:k.a==='l'?undefined:k.a},o))};
   const title=(opt.memorial?'MEMORIAL DESCRITIVO':co.title||'ORÇAMENTO DE OBRA')+(b.number?'  Nº '+b.number:'');
+  let first=0; /* páginas antes da tabela (capa e escopo da proposta) */
   const newPage=(table)=>{
     c=[];pages.push(c);
-    if(pages.length===1){
+    if(pages.length===first+1){
       let tx0=M,hh=0;
       if(logo){const k=Math.min(150/logo.w,58/logo.h),lw=logo.w*k,lh=logo.h*k;c.push(`q ${lw.toFixed(2)} 0 0 ${lh.toFixed(2)} ${M} ${(H-24-lh).toFixed(2)} cm /Im1 Do Q`);tx0=M+lw+14;hh=lh}
       let ty=34;
@@ -352,14 +353,45 @@ function buildPDF(b,R,opt){
     if(table){rect(M,y,W-2*M,15,'0.88 0.90 0.92');cols.forEach((k,i)=>cell(i,k.t,y+10.5,{bold:true}));y+=17}
   };
   const need=(h,table)=>{if(y+h>H-40)newPage(table)};
-  const signatures=()=>{need(60,false);y+=40;if(!co.hideSign)[[M+60,co.resp||'Responsável técnico'],[W-M-300,b.client||'Cliente']].forEach(([x,n])=>{line(x,y,x+240);text(x+120,y+11,n,{align:'c'})})};
+  const signatures=()=>{
+    if(opt.proposal&&!opt.memorial){need(110,false);y+=14;text(M,y,'ACEITE DA PROPOSTA',{bold:true,size:9.5,color:NAVY});y+=5;line(M,y,W-M);y+=13;
+      for(const l of wrap('Declaro estar de acordo com o escopo, os valores e as condições desta proposta, autorizando o início dos serviços.',W-2*M,8.5)){text(M,y,l,{size:8.5});y+=11}
+      y+=6;text(M,y,'Local e data: _______________________________________',{size:8.5});y+=4}
+    need(60,false);y+=40;if(!co.hideSign)[[M+60,co.resp||'Responsável técnico'],[W-M-300,b.client||'Cliente']].forEach(([x,n])=>{line(x,y,x+240);text(x+120,y+11,n,{align:'c'})})};
   const finish=()=>{
-  pages.forEach((p,i)=>{c=p;line(M,H-30,W-M);text(W-M,H-18,`Página ${i+1} de ${pages.length}`,{size:7,align:'r'});text(M,H-18,wrap(co.footer||b.name||'',680,7)[0],{size:7})});
+  pages.forEach((p,i)=>{c=p;if(opt.proposal&&i===0&&!opt.memorial)return;line(M,H-30,W-M);text(W-M,H-18,`Página ${i+1} de ${pages.length}`,{size:7,align:'r'});text(M,H-18,wrap(co.footer||b.name||'',680,7)[0],{size:7})});
   return assemble();};
+  const para=(t,o={})=>{for(const par of String(t||'').split('\n')){for(const l of wrap(par,W-2*M-(o.indent||0),o.size||9,o.bold)){need(13,false);text(M+(o.indent||0),y,l,Object.assign({size:9},o));y+=12.5}y+=3}};
+  const head=t=>{need(48,false);y+=6;text(M,y,t,{bold:true,size:10.5,color:NAVY});y+=5;line(M,y,W-M);y+=13};
+  if(opt.proposal&&!opt.memorial){
+    const P=opt.proposal,date=b.date?b.date.split('-').reverse().join('/'):'';
+    /* capa */
+    c=[];pages.push(c);
+    rect(0,0,290,H,NAVY);
+    if(logo){rect(35,55,220,140,'1 1 1');const k=Math.min(200/logo.w,120/logo.h),lw=logo.w*k,lh=logo.h*k;c.push(`q ${lw.toFixed(2)} 0 0 ${lh.toFixed(2)} ${(35+(220-lw)/2).toFixed(2)} ${(H-55-(140-lh)/2-lh).toFixed(2)} cm /Im1 Do Q`)}
+    else if(co.name){let yy=110;wrap(co.name,220,20,true).slice(0,4).forEach(l=>{text(35,yy,l,{size:20,bold:true,color:onC});yy+=24})}
+    let yy=H-150;
+    if(co.name){wrap(co.name,220,10,true).slice(0,2).forEach(l=>{text(35,yy,l,{size:10,bold:true,color:onC});yy+=13});yy+=3}
+    [co.doc&&'CNPJ/CPF: '+co.doc,co.crea&&'CREA/CAU: '+co.crea,co.phone,co.email,co.site,[co.address,co.city].filter(Boolean).join(' - ')].filter(Boolean).forEach(t=>wrap(t,220,8).slice(0,2).forEach(l=>{if(yy<H-28){text(35,yy,l,{size:8,color:onC});yy+=11}}));
+    const X=335,TW=W-X-45;
+    text(X,90,P.title||'PROPOSTA COMERCIAL',{size:12,bold:true,color:NAVY});
+    if(b.number)text(W-45,90,'Nº '+b.number,{size:12,bold:true,color:NAVY,align:'r'});
+    c.push(`${NAVY} RG 2 w ${X} ${H-100} m ${X+60} ${H-100} l S`);
+    yy=140;wrap(b.name||'Obra',TW,24,true).slice(0,3).forEach(l=>{text(X,yy,l,{size:24,bold:true});yy+=29});
+    if(b.place){wrap(b.place,TW,11).slice(0,2).forEach(l=>{text(X,yy,l,{size:11,color:'0.35 0.38 0.42'});yy+=15})}
+    yy+=18;
+    [['Cliente',b.client],['Data',date],['Validade da proposta',b.validity],['Prazo de execução',b.term],['Responsável técnico',[co.resp,co.crea].filter(Boolean).join(' - ')]].filter(f=>f[1]).forEach(f=>{text(X,yy,f[0].toUpperCase(),{size:7.5,bold:true,color:'0.45 0.48 0.52'});text(X,yy+13,wrap(f[1],TW,11)[0],{size:11});yy+=32});
+    if(P.showTotal){yy+=6;rect(X,yy,TW,54,'0.95 0.96 0.97');rect(X,yy,4,54,NAVY);text(X+16,yy+20,'INVESTIMENTO TOTAL',{size:8,bold:true,color:'0.45 0.48 0.52'});text(X+16,yy+42,'R$ '+fmt(R.total),{size:20,bold:true,color:NAVY})}
+    /* apresentação, escopo e condições */
+    newPage(false);
+    (P.sections||[]).forEach(sec=>{
+      head(sec.title);if(sec.text)para(sec.text);(sec.bullets||[]).forEach(t=>para('-  '+t,{indent:10}));
+      if(sec.cards){need(96,false);const n=sec.cards.length,gw=(W-2*M-(n-1)*12)/n;sec.cards.forEach((k,i)=>{const x=M+i*(gw+12);rect(x,y,gw,84,k.hl?NAVY:'0.95 0.96 0.97');const col=k.hl?onC:'0 0 0';text(x+12,y+18,k.name,{bold:true,size:10.5,color:col});if(k.hl)text(x+gw-12,y+18,'RECOMENDADA',{bold:true,size:7,color:col,align:'r'});text(x+12,y+40,'R$ '+fmt(k.total),{bold:true,size:15,color:k.hl?onC:NAVY});wrap(k.desc||'',gw-24,7.5).slice(0,3).forEach((l,j)=>text(x+12,y+56+j*9,l,{size:7.5,color:col}))});y+=96}
+    });
+    first=pages.length;
+  }
   if(opt.memorial){
     newPage(false);
-    const para=(t,o={})=>{for(const par of String(t||'').split('\n')){for(const l of wrap(par,W-2*M-(o.indent||0),o.size||9,o.bold)){need(13,false);text(M+(o.indent||0),y,l,Object.assign({size:9},o));y+=12.5}y+=3}};
-    const head=t=>{need(48,false);y+=6;text(M,y,t,{bold:true,size:10.5,color:NAVY});y+=5;line(M,y,W-M);y+=13};
     opt.memorial.forEach(sec=>{head(sec.title);if(sec.text)para(sec.text);(sec.bullets||[]).forEach(t=>para('•  '.replace('•','-')+t,{indent:10}))});
     signatures();return finish();
   }
@@ -402,7 +434,7 @@ function buildPDF(b,R,opt){
     heading('TRIBUTOS CONSIDERADOS (valores estimados)');
     ['Federal','Estadual','Municipal'].forEach(sp=>R.taxRows.filter(r=>r.t.sphere===sp).forEach(r=>{need(12,false);text(M,y,sp);text(M+80,y,r.t.name+(r.t.mode==='fora'?' (por fora)':' (por dentro)'));text(M+400,y,'alíquota efetiva '+fmt(r.eff*100,3)+'%',{align:'r'});text(M+520,y,'R$ '+fmt(r.val),{align:'r'});y+=12}));
   }
-  if(b.notes){heading('OBSERVAÇÕES');for(const par of b.notes.split('\n'))for(const l of wrap(par,W-2*M,8)){need(11,false);text(M,y,l);y+=11}}
+  if(b.notes&&!opt.proposal){heading('OBSERVAÇÕES');for(const par of b.notes.split('\n'))for(const l of wrap(par,W-2*M,8)){need(11,false);text(M,y,l);y+=11}}
   /* anexos */
   const table=(title,hd,rows,widths,aligns)=>{
     heading(title);
