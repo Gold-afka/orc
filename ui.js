@@ -35,7 +35,7 @@ function migrate(st){
     if(!b.workType)b.workType='edif';
     delete b.company;delete b.author;delete b.crea;
   });
-  return st;
+  return migrateClients(st);
 }
 /* Acórdão TCU 2622/2013: [1º quartil, médio, 3º quartil] */
 const TCU={
@@ -50,7 +50,7 @@ const TCU={
 function newBudget(prev){
   return {id:uid(),number:'',name:'Nova obra',client:'',clientDoc:'',clientAddr:'',clientPhone:'',clientEmail:'',place:'',companyId:prev?prev.companyId:(S.companies[0]||{}).id,method:prev?prev.method:'tcu',workType:prev?prev.workType:'edif',date:today(),validity:'30 dias',notes:'',
     bdi:prev?{...prev.bdi}:defBDI(),bdi2:prev?{...prev.bdi2}:defBDI2(),taxes:prev?JSON.parse(JSON.stringify(prev.taxes)):PRESETS.s2026.t(),gov:prev?prev.gov:false,bdiManual:null,rounding:'round',
-    stages:[{id:uid(),name:'Serviços preliminares',items:[]}]};
+    clientId:null,status:'rasc',archived:false,created:nowISO(),updated:nowISO(),stages:[{id:uid(),name:'Serviços preliminares',items:[]}]};
 }
 
 /* ---------- armazenamento (IndexedDB) ---------- */
@@ -59,7 +59,7 @@ function openDB(){return new Promise(res=>{try{const r=indexedDB.open('orcaobra'
 const kvGet=k=>new Promise(res=>{if(!idb)return res();try{const r=idb.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res()}catch(_){res()}});
 const kvSet=(k,v)=>new Promise(res=>{if(!idb){persistOK=false;return res()}try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=t.onabort=()=>{persistOK=false;res()}}catch(_){persistOK=false;res()}});
 
-let S={budgets:[],cur:null,own:[],companies:[]};           /* orçamentos e serviços próprios */
+let S={budgets:[],cur:null,own:[],companies:[],clients:[],versions:{},audit:{},trash:[]};           /* orçamentos e serviços próprios */
 let SINAPI={meta:null,items:[]};
 const MODEL=seedAll();
 let tab='orc',stageSel=null,history=[],saveT=null,lastSnap='';
@@ -101,8 +101,8 @@ function save(){
   saveT=setTimeout(async()=>{await kvSet('state',S);$('#saved').textContent=persistOK?'✓ Salvo neste navegador':'⚠ Não foi possível salvar aqui: baixe um backup'},350);
 }
 /* registra alteração para o botão Desfazer */
-function commit(){const now=JSON.stringify(S.budgets);if(now!==lastSnap){history.push(lastSnap);if(history.length>60)history.shift();lastSnap=now}save()}
-function undo(){const h=history.pop();if(h==null)return toast('Nada para desfazer');S.budgets=JSON.parse(h);lastSnap=h;if(!B())S.cur=S.budgets[0].id;save();render()}
+function commit(prefix){if(JSON.stringify(S.budgets)!==lastSnap){auditDiff(lastSnap,prefix);history.push(lastSnap);if(history.length>60)history.shift();lastSnap=JSON.stringify(S.budgets)}save()}
+function undo(){const h=history.pop();if(h==null)return toast('Nada para desfazer');S.budgets=JSON.parse(h);const ids=new Set(S.budgets.map(b=>b.id));S.trash=S.trash.filter(t=>!ids.has(t.b.id));auditDiff(lastSnap,'Desfazer');lastSnap=JSON.stringify(S.budgets);if(!B())S.cur=S.budgets[0].id;save();render()}
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',4200)}
 function modal(html){const m=$('#modal');m.innerHTML='<div>'+html+'</div>';m.style.display='block';return m.firstChild}
@@ -162,11 +162,11 @@ let cardOpen=null;
 const field=(k,l,v,type='text',cls='')=>`<label class="${cls}">${l}<input data-b="${k}" type="${type}" value="${esc(v)}"></label>`;
 function clientCard(b){
   const open=cardOpen==null?!b.client:cardOpen;
-  return `<details class="card" id="cli" ${open?'open':''}><summary><b>Cliente e obra</b> <span class="mut" id="cliSum">${esc([b.client||'cliente não informado',b.clientPhone].filter(Boolean).join(' · '))}</span></summary><div class="grid" style="margin-top:10px">
-  ${field('client','Nome do cliente',b.client)}${field('clientAddr','Endereço do cliente',b.clientAddr)}${field('clientPhone','Telefone / WhatsApp (com DDD)',b.clientPhone,'tel')}${field('clientEmail','E-mail do cliente',b.clientEmail,'email')}${field('clientDoc','CPF / CNPJ',b.clientDoc)}
+  return `<details class="card" id="cli" ${open?'open':''}><summary><b>Cliente e obra</b> <span class="mut" id="cliSum">${esc([b.client||'cliente não informado',b.clientPhone].filter(Boolean).join(' · '))}</span> ${statusTag(b.status)}${b.archived?' <span class="tag">arquivado</span>':''}</summary><div class="grid" style="margin-top:10px">
+  ${clientPick(b)}${field('client','Nome do cliente',b.client)}${field('clientAddr','Endereço do cliente',b.clientAddr)}${field('clientPhone','Telefone / WhatsApp (com DDD)',b.clientPhone,'tel')}${field('clientEmail','E-mail do cliente',b.clientEmail,'email')}${field('clientDoc','CPF / CNPJ',b.clientDoc)}
   ${field('name','Nome da obra',b.name)}${field('place','Local da obra',b.place)}${field('number','Nº do orçamento',b.number)}${field('date','Data',b.date,'date')}${field('validity','Validade da proposta',b.validity)}
   <label>Empresa que assina<select data-b="companyId">${S.companies.map(c=>`<option value="${c.id}" ${c.id===b.companyId?'selected':''}>${esc(c.name||'(empresa sem nome)')}</option>`).join('')}</select></label>
-  <label class="wide">Observações e condições de pagamento<textarea data-b="notes" rows="2">${esc(b.notes)}</textarea></label></div></details>`;
+  <label class="wide">Observações e condições de pagamento<textarea data-b="notes" rows="2">${esc(b.notes)}</textarea></label></div><p class="mut">Os dados do cliente ficam salvos na aba Clientes e valem para todos os orçamentos dele. ${b.clientId?'<a href="#" data-act="cli-goto">Ver todos os orçamentos deste cliente</a>':''}</p></details>`;
 }
 const pctCell=r=>`<div class="pbar ${r.cls}"><i style="width:${Math.min(100,r.pct*100).toFixed(1)}%"></i><span>${fmt(r.pct*100,1)}%</span><em title="Classe na curva ABC">${r.cls}</em></div>`;
 function topCard(R){
@@ -217,8 +217,8 @@ function vOrc(){
   const cs=curStage();
   const seg=(v,l)=>`<button data-act="scope" data-v="${v}" class="${mode===v?'on':''}" aria-pressed="${mode===v}">${l}</button>`;
   $('#view').innerHTML=`
-  <div class="bar"><select id="budSel" aria-label="Orçamento">${S.budgets.map(x=>`<option value="${x.id}" ${x.id===b.id?'selected':''}>${esc(x.name||'Sem nome')}</option>`).join('')}</select>
-    <button class="btn" data-act="new">+ Novo</button><button class="btn" data-act="clone">Duplicar</button><button class="btn" data-act="rm">Excluir</button><button class="btn" data-act="abc">% Curva ABC</button><button class="btn" data-act="inputs">Insumos da obra</button><button class="btn" data-act="undo" title="Ctrl+Z">↶ Desfazer</button>
+  <div class="bar"><select id="budSel" aria-label="Orçamento">${budOptions(b)}</select>
+    <button class="btn" data-act="new">+ Novo</button><button class="btn" data-act="clone">Duplicar</button><button class="btn" data-act="rm">Excluir</button><button class="btn" data-act="abc">% Curva ABC</button><button class="btn" data-act="inputs">Insumos da obra</button><button class="btn" data-act="undo" title="Ctrl+Z">↶ Desfazer</button><button class="btn" data-act="ver-save" title="Guardar uma cópia do orçamento como está agora">💾 Salvar versão</button><button class="btn" data-act="cli-hist" title="Versões e controle de alterações">🕘 Histórico</button>
     <span style="flex:1"></span><button class="btn gold" data-act="pdf">Gerar PDF</button><button class="btn send" data-act="send">Enviar ao cliente ➤</button></div>
   <div class="bar"><div class="seg" role="group" aria-label="O que calcular">${seg('all','Mão de obra + Materiais')}${seg('mo','Somente mão de obra')}${seg('mat','Somente materiais (excluir M.O.)')}</div>
     <span style="flex:1"></span><button class="btn" data-act="xmat">⬇ Planilha de materiais</button><button class="btn" data-act="xmo">⬇ Planilha de mão de obra</button><button class="btn" data-act="csv">⬇ Excel completo</button><button class="btn pri" data-act="conclude">✔ Concluir e gerar memorial</button></div>
@@ -528,7 +528,7 @@ function reprice(){
 /* ---------- eventos ---------- */
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  ({bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase})[tab]();totals();
+  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase})[tab]();totals();
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
@@ -536,8 +536,8 @@ document.addEventListener('click',async e=>{
   const a=t.dataset.act,b=B(),L=t.dataset.i&&a!=='deltax'?locate(t.dataset.i):null,si=+t.dataset.s,k=+t.dataset.k;
   const done=()=>{commit();render()};
   if(a==='new'){const n=newBudget(b);S.budgets.push(n);S.cur=n.id;stageSel=null;cardOpen=true;done();$('[data-b=client]').focus()}
-  else if(a==='clone'){const n=JSON.parse(JSON.stringify(b));n.id=uid();n.name+=' (cópia)';S.budgets.push(n);S.cur=n.id;done()}
-  else if(a==='rm'){if(await ask(`Excluir o orçamento "${b.name}"?`,'Excluir')){S.budgets=S.budgets.filter(x=>x.id!==b.id);if(!S.budgets.length)S.budgets.push(newBudget(b));S.cur=S.budgets[0].id;done()}}
+  else if(a==='clone'){const n=JSON.parse(JSON.stringify(b));Object.assign(n,{id:uid(),name:(b.name||'')+' (cópia)',status:'rasc',archived:false,created:nowISO(),updated:nowISO()});createdNote.set(n.id,`Criado como cópia de "${b.name}"`);S.budgets.push(n);S.cur=n.id;done()}
+  else if(a==='rm')await toTrash(b.id);
   else if(a==='abc')abcModal();else if(a==='scope'){b.scope=t.dataset.v;done()}else if(L&&a==='nomat'){L.it.noMat=!L.it.noMat;done()}
   else if(a==='xmat')exportPart('mat');else if(a==='xmo')exportPart('mo');else if(a==='conclude')conclude();else if(a==='ai')aiModal();else if(a==='inputs')inputsModal();else if(a==='send')sendModal();else if(L&&a==='comp')itemCompModal(L.it);else if(a==='undo')undo();else if(a==='pdf')pdfModal();else if(a==='csv')exportCSV();
   else if(a==='stage'){const s={id:uid(),name:'Nova etapa',items:[]};b.stages.push(s);stageSel=s.id;done();const el=$(`[data-stage="${s.id}"]`);el.focus();el.select()}
@@ -589,7 +589,7 @@ document.addEventListener('change',async e=>{
   else if(el.id==='sfile'&&el.files[0]){await importFile(el.files[0]);el.value=''}
   else if(el.id==='restore'&&el.files[0]){
     try{const j=JSON.parse(await el.files[0].text()),s=j.state;if(j.app!=='orcaobra'||!s||!Array.isArray(s.budgets)||!s.budgets.length||!Array.isArray(s.own))throw 0;
-      if(await ask('Restaurar o backup? Os orçamentos e serviços próprios atuais serão substituídos.','Restaurar')){S=migrate(s);if(!B())S.cur=S.budgets[0].id;index=null;history=[];lastSnap=JSON.stringify(S.budgets);save();render();toast('Backup restaurado.')}}
+      if(await ask('Restaurar o backup? Os orçamentos, clientes, versões e serviços próprios atuais serão substituídos.','Restaurar')){S=migrate(s);if(!B())S.cur=S.budgets[0].id;index=null;history=[];lastSnap=JSON.stringify(S.budgets);save();render();toast('Backup restaurado.')}}
     catch(_){toast('Arquivo de backup inválido.')}el.value='';
   }
 });
@@ -609,7 +609,8 @@ document.addEventListener('keydown',e=>{
 (async()=>{
   idb=await openDB();if(!idb)persistOK=false;
   const s=await kvGet('state'),sn=await kvGet('sinapi');
-  if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id}
+  if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id;migrateClients(S)}
+  userName=(await kvGet('user'))||'';
   if(sn&&sn.items)SINAPI=sn;
   await loadExt();
   if(!B())S.cur=S.budgets[0].id;
