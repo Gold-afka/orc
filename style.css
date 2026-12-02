@@ -105,3 +105,5 @@ table.bases{width:100%}table.bases td{vertical-align:top}table.bases td:first-ch
 .t-env{background:#e1ecf7;color:#1d4c7a}.t-neg{background:#fff0cc;color:#6b4d00}.t-apr{background:#e4f2e6;color:#17663a}.t-rec{background:#f8e1dc;color:var(--bad)}
 .kpis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.kpis div{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 12px}.kpis small{display:block;color:var(--mut);font-size:11px}.kpis b{font-size:15px;font-variant-numeric:tabular-nums}
 tr.arch td{color:var(--mut);background:#fafafa}tr.cur td{background:#fffbea}
+.cmark{border:0;background:#fff3d6;border-radius:8px;font-size:10.5px;padding:0 4px;cursor:pointer;margin-left:3px}
+.cmt{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:5px;padding:7px 10px;margin-top:8px}.cmt.done{opacity:.6;border-left-color:var(--line)}

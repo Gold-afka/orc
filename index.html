@@ -108,6 +108,8 @@ table.bases{width:100%}table.bases td{vertical-align:top}table.bases td:first-ch
 .t-env{background:#e1ecf7;color:#1d4c7a}.t-neg{background:#fff0cc;color:#6b4d00}.t-apr{background:#e4f2e6;color:#17663a}.t-rec{background:#f8e1dc;color:var(--bad)}
 .kpis{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.kpis div{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 12px}.kpis small{display:block;color:var(--mut);font-size:11px}.kpis b{font-size:15px;font-variant-numeric:tabular-nums}
 tr.arch td{color:var(--mut);background:#fafafa}tr.cur td{background:#fffbea}
+.cmark{border:0;background:#fff3d6;border-radius:8px;font-size:10.5px;padding:0 4px;cursor:pointer;margin-left:3px}
+.cmt{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:5px;padding:7px 10px;margin-top:8px}.cmt.done{opacity:.6;border-left-color:var(--line)}
 </style></head><body>
 <header><h1>Orça<b>Obra</b></h1><nav><button data-tab="cli">Clientes</button><button data-tab="orc">Orçamento</button><button data-tab="proj">Importar projeto</button><button data-tab="memo">Memorial</button><button data-tab="emp">Minha empresa</button><button data-tab="bdi">BDI e Impostos</button><button data-tab="bases">Bases estaduais</button><button data-tab="serv">Serviços</button><button data-tab="base">SINAPI e backup</button></nav><button class="aibtn" data-act="ai">✨ IA de Obra</button><span id="saved"></span></header>
 <main id="view">Carregando…</main><div id="totals"></div><div id="modal" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
@@ -442,9 +444,10 @@ function buildPDF(b,R,opt){
   const ix=id=>cols.findIndex(k=>k.id===id);
   const cell=(i,s,yy,o={})=>{const k=cols[i];text(k.a==='r'?k.x+k.w-3:k.a==='c'?k.x+k.w/2:k.x+3,yy,s,Object.assign({align:k.a==='l'?undefined:k.a},o))};
   const title=(opt.memorial?'MEMORIAL DESCRITIVO':co.title||'ORÇAMENTO DE OBRA')+(b.number?'  Nº '+b.number:'');
+  let first=0; /* páginas antes da tabela (capa e escopo da proposta) */
   const newPage=(table)=>{
     c=[];pages.push(c);
-    if(pages.length===1){
+    if(pages.length===first+1){
       let tx0=M,hh=0;
       if(logo){const k=Math.min(150/logo.w,58/logo.h),lw=logo.w*k,lh=logo.h*k;c.push(`q ${lw.toFixed(2)} 0 0 ${lh.toFixed(2)} ${M} ${(H-24-lh).toFixed(2)} cm /Im1 Do Q`);tx0=M+lw+14;hh=lh}
       let ty=34;
@@ -466,14 +469,45 @@ function buildPDF(b,R,opt){
     if(table){rect(M,y,W-2*M,15,'0.88 0.90 0.92');cols.forEach((k,i)=>cell(i,k.t,y+10.5,{bold:true}));y+=17}
   };
   const need=(h,table)=>{if(y+h>H-40)newPage(table)};
-  const signatures=()=>{need(60,false);y+=40;if(!co.hideSign)[[M+60,co.resp||'Responsável técnico'],[W-M-300,b.client||'Cliente']].forEach(([x,n])=>{line(x,y,x+240);text(x+120,y+11,n,{align:'c'})})};
+  const signatures=()=>{
+    if(opt.proposal&&!opt.memorial){need(110,false);y+=14;text(M,y,'ACEITE DA PROPOSTA',{bold:true,size:9.5,color:NAVY});y+=5;line(M,y,W-M);y+=13;
+      for(const l of wrap('Declaro estar de acordo com o escopo, os valores e as condições desta proposta, autorizando o início dos serviços.',W-2*M,8.5)){text(M,y,l,{size:8.5});y+=11}
+      y+=6;text(M,y,'Local e data: _______________________________________',{size:8.5});y+=4}
+    need(60,false);y+=40;if(!co.hideSign)[[M+60,co.resp||'Responsável técnico'],[W-M-300,b.client||'Cliente']].forEach(([x,n])=>{line(x,y,x+240);text(x+120,y+11,n,{align:'c'})})};
   const finish=()=>{
-  pages.forEach((p,i)=>{c=p;line(M,H-30,W-M);text(W-M,H-18,`Página ${i+1} de ${pages.length}`,{size:7,align:'r'});text(M,H-18,wrap(co.footer||b.name||'',680,7)[0],{size:7})});
+  pages.forEach((p,i)=>{c=p;if(opt.proposal&&i===0&&!opt.memorial)return;line(M,H-30,W-M);text(W-M,H-18,`Página ${i+1} de ${pages.length}`,{size:7,align:'r'});text(M,H-18,wrap(co.footer||b.name||'',680,7)[0],{size:7})});
   return assemble();};
+  const para=(t,o={})=>{for(const par of String(t||'').split('\n')){for(const l of wrap(par,W-2*M-(o.indent||0),o.size||9,o.bold)){need(13,false);text(M+(o.indent||0),y,l,Object.assign({size:9},o));y+=12.5}y+=3}};
+  const head=t=>{need(48,false);y+=6;text(M,y,t,{bold:true,size:10.5,color:NAVY});y+=5;line(M,y,W-M);y+=13};
+  if(opt.proposal&&!opt.memorial){
+    const P=opt.proposal,date=b.date?b.date.split('-').reverse().join('/'):'';
+    /* capa */
+    c=[];pages.push(c);
+    rect(0,0,290,H,NAVY);
+    if(logo){rect(35,55,220,140,'1 1 1');const k=Math.min(200/logo.w,120/logo.h),lw=logo.w*k,lh=logo.h*k;c.push(`q ${lw.toFixed(2)} 0 0 ${lh.toFixed(2)} ${(35+(220-lw)/2).toFixed(2)} ${(H-55-(140-lh)/2-lh).toFixed(2)} cm /Im1 Do Q`)}
+    else if(co.name){let yy=110;wrap(co.name,220,20,true).slice(0,4).forEach(l=>{text(35,yy,l,{size:20,bold:true,color:onC});yy+=24})}
+    let yy=H-150;
+    if(co.name){wrap(co.name,220,10,true).slice(0,2).forEach(l=>{text(35,yy,l,{size:10,bold:true,color:onC});yy+=13});yy+=3}
+    [co.doc&&'CNPJ/CPF: '+co.doc,co.crea&&'CREA/CAU: '+co.crea,co.phone,co.email,co.site,[co.address,co.city].filter(Boolean).join(' - ')].filter(Boolean).forEach(t=>wrap(t,220,8).slice(0,2).forEach(l=>{if(yy<H-28){text(35,yy,l,{size:8,color:onC});yy+=11}}));
+    const X=335,TW=W-X-45;
+    text(X,90,P.title||'PROPOSTA COMERCIAL',{size:12,bold:true,color:NAVY});
+    if(b.number)text(W-45,90,'Nº '+b.number,{size:12,bold:true,color:NAVY,align:'r'});
+    c.push(`${NAVY} RG 2 w ${X} ${H-100} m ${X+60} ${H-100} l S`);
+    yy=140;wrap(b.name||'Obra',TW,24,true).slice(0,3).forEach(l=>{text(X,yy,l,{size:24,bold:true});yy+=29});
+    if(b.place){wrap(b.place,TW,11).slice(0,2).forEach(l=>{text(X,yy,l,{size:11,color:'0.35 0.38 0.42'});yy+=15})}
+    yy+=18;
+    [['Cliente',b.client],['Data',date],['Validade da proposta',b.validity],['Prazo de execução',b.term],['Responsável técnico',[co.resp,co.crea].filter(Boolean).join(' - ')]].filter(f=>f[1]).forEach(f=>{text(X,yy,f[0].toUpperCase(),{size:7.5,bold:true,color:'0.45 0.48 0.52'});text(X,yy+13,wrap(f[1],TW,11)[0],{size:11});yy+=32});
+    if(P.showTotal){yy+=6;rect(X,yy,TW,54,'0.95 0.96 0.97');rect(X,yy,4,54,NAVY);text(X+16,yy+20,'INVESTIMENTO TOTAL',{size:8,bold:true,color:'0.45 0.48 0.52'});text(X+16,yy+42,'R$ '+fmt(R.total),{size:20,bold:true,color:NAVY})}
+    /* apresentação, escopo e condições */
+    newPage(false);
+    (P.sections||[]).forEach(sec=>{
+      head(sec.title);if(sec.text)para(sec.text);(sec.bullets||[]).forEach(t=>para('-  '+t,{indent:10}));
+      if(sec.cards){need(96,false);const n=sec.cards.length,gw=(W-2*M-(n-1)*12)/n;sec.cards.forEach((k,i)=>{const x=M+i*(gw+12);rect(x,y,gw,84,k.hl?NAVY:'0.95 0.96 0.97');const col=k.hl?onC:'0 0 0';text(x+12,y+18,k.name,{bold:true,size:10.5,color:col});if(k.hl)text(x+gw-12,y+18,'RECOMENDADA',{bold:true,size:7,color:col,align:'r'});text(x+12,y+40,'R$ '+fmt(k.total),{bold:true,size:15,color:k.hl?onC:NAVY});wrap(k.desc||'',gw-24,7.5).slice(0,3).forEach((l,j)=>text(x+12,y+56+j*9,l,{size:7.5,color:col}))});y+=96}
+    });
+    first=pages.length;
+  }
   if(opt.memorial){
     newPage(false);
-    const para=(t,o={})=>{for(const par of String(t||'').split('\n')){for(const l of wrap(par,W-2*M-(o.indent||0),o.size||9,o.bold)){need(13,false);text(M+(o.indent||0),y,l,Object.assign({size:9},o));y+=12.5}y+=3}};
-    const head=t=>{need(48,false);y+=6;text(M,y,t,{bold:true,size:10.5,color:NAVY});y+=5;line(M,y,W-M);y+=13};
     opt.memorial.forEach(sec=>{head(sec.title);if(sec.text)para(sec.text);(sec.bullets||[]).forEach(t=>para('•  '.replace('•','-')+t,{indent:10}))});
     signatures();return finish();
   }
@@ -516,7 +550,7 @@ function buildPDF(b,R,opt){
     heading('TRIBUTOS CONSIDERADOS (valores estimados)');
     ['Federal','Estadual','Municipal'].forEach(sp=>R.taxRows.filter(r=>r.t.sphere===sp).forEach(r=>{need(12,false);text(M,y,sp);text(M+80,y,r.t.name+(r.t.mode==='fora'?' (por fora)':' (por dentro)'));text(M+400,y,'alíquota efetiva '+fmt(r.eff*100,3)+'%',{align:'r'});text(M+520,y,'R$ '+fmt(r.val),{align:'r'});y+=12}));
   }
-  if(b.notes){heading('OBSERVAÇÕES');for(const par of b.notes.split('\n'))for(const l of wrap(par,W-2*M,8)){need(11,false);text(M,y,l);y+=11}}
+  if(b.notes&&!opt.proposal){heading('OBSERVAÇÕES');for(const par of b.notes.split('\n'))for(const l of wrap(par,W-2*M,8)){need(11,false);text(M,y,l);y+=11}}
   /* anexos */
   const table=(title,hd,rows,widths,aligns)=>{
     heading(title);
@@ -1280,7 +1314,7 @@ function openDB(){return new Promise(res=>{try{const r=indexedDB.open('orcaobra'
 const kvGet=k=>new Promise(res=>{if(!idb)return res();try{const r=idb.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res()}catch(_){res()}});
 const kvSet=(k,v)=>new Promise(res=>{if(!idb){persistOK=false;return res()}try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=t.onabort=()=>{persistOK=false;res()}}catch(_){persistOK=false;res()}});
 
-let S={budgets:[],cur:null,own:[],companies:[],clients:[],versions:{},audit:{},trash:[]};           /* orçamentos e serviços próprios */
+let S={budgets:[],cur:null,own:[],companies:[],clients:[],versions:{},audit:{},trash:[],comments:{}};           /* orçamentos e serviços próprios */
 let SINAPI={meta:null,items:[]};
 const MODEL=seedAll();
 let tab='orc',stageSel=null,history=[],saveT=null,lastSnap='';
@@ -1432,18 +1466,18 @@ function vOrc(){
     rows+=`<tr class="stage"><td>${G.num}</td><td colspan="${4+ncol}"><input data-stage="${G.st.id}" value="${esc(G.st.name)}" aria-label="Nome da etapa"></td><td colspan="2"></td><td class="r nw" data-st="${G.st.id}">${fmt(G.total)}</td><td class="r nw" data-sp="${G.st.id}">${fmt(G.pct*100,1)}%</td><td class="acts"><button data-act="sup" data-s="${si}" title="Subir etapa">↑</button><button data-act="sdn" data-s="${si}" title="Descer etapa">↓</button><button data-act="sdel" data-s="${si}" title="Excluir etapa">✕</button></td></tr>`;
     G.items.forEach(r=>{const it=r.it,id=it.id;
       const split=(f,tf,v,tot,on,label)=>on&&(f!=='mau'||!it.noMat)?inp(id,f,v==null?'':fmt(v),it.shareSrc==='est'?'est':'',`placeholder="?" aria-label="${label}" title="${it.shareSrc==='est'?'Divisão ESTIMADA: confira':label}"`)+`<td class="r nw" data-${tf}="${id}">${v==null?'?':fmt(tot)}</td>`:`<td class="r off" colspan="2">sem material</td>`;
-      rows+=`<tr><td class="nw">${r.num}</td><td class="nw">${esc(it.code)}<br><span class="src">${esc(it.src)}</span></td><td class="ed txt desc"><input data-id="${id}" data-f="desc" value="${esc(it.desc)}">${showMat&&!it.noMat?`<input class="brand" data-id="${id}" data-f="brand" value="${esc(it.brand)}" placeholder="Marca / modelo sugerido (opcional)" aria-label="Marca sugerida">`:''}</td>${inp(id,'un',it.un,'txt','size="3"')}${inp(id,'qty',it.qty?fmtQ(it.qty):'','','inputmode="text" placeholder="0,00" aria-label="Quantidade"')}${showMo?split('mou','mt',r.moU,r.moCost,true,'Mão de obra unitária'):''}${showMat?split('mau','xt',r.matU,r.matCost,true,'Material unitário'):''}${mode==='all'?inp(id,'cost',fmt(it.cost),it.manual?'man':'','aria-label="Custo unitário"'):''}<td class="acts"><button data-act="reset" data-i="${id}" ${it.manual?'':'hidden'} title="Voltar ao preço da base: ${fmt(it.base)}">↺</button><button data-act="dif" data-i="${id}" title="Alternar BDI padrão / diferenciado">${it.dif?'<b>Dif.</b>':'Pad.'}</button></td><td class="r nw" data-u="${id}">${fmt(r.unit)}</td><td class="r nw" data-t="${id}"><b>${fmt(r.tot)}</b></td><td class="pc" data-pc="${id}">${pctCell(r)}</td><td class="acts">${mode==='all'?`<button data-act="nomat" data-i="${id}" class="${it.noMat?'active':''}" title="${it.noMat?'Incluir o material deste item':'Excluir o material deste item (só mão de obra)'}">${it.noMat?'+Mat':'−Mat'}</button>`:''}<button data-act="comp" data-i="${id}" title="Ver / editar composição">☰</button><button data-act="up" data-i="${id}" title="Subir">↑</button><button data-act="dn" data-i="${id}" title="Descer">↓</button><button data-act="dup" data-i="${id}" title="Duplicar">⧉</button><button data-act="del" data-i="${id}" title="Excluir">✕</button></td></tr>`});
+      rows+=`<tr><td class="nw">${r.num}</td><td class="nw">${esc(it.code)}${cmtMark(b,id)}<br><span class="src">${esc(it.src)}</span></td><td class="ed txt desc"><input data-id="${id}" data-f="desc" value="${esc(it.desc)}">${showMat&&!it.noMat?`<input class="brand" data-id="${id}" data-f="brand" value="${esc(it.brand)}" placeholder="Marca / modelo sugerido (opcional)" aria-label="Marca sugerida">`:''}</td>${inp(id,'un',it.un,'txt','size="3"')}${inp(id,'qty',it.qty?fmtQ(it.qty):'','','inputmode="text" placeholder="0,00" aria-label="Quantidade"')}${showMo?split('mou','mt',r.moU,r.moCost,true,'Mão de obra unitária'):''}${showMat?split('mau','xt',r.matU,r.matCost,true,'Material unitário'):''}${mode==='all'?inp(id,'cost',fmt(it.cost),it.manual?'man':'','aria-label="Custo unitário"'):''}<td class="acts"><button data-act="reset" data-i="${id}" ${it.manual?'':'hidden'} title="Voltar ao preço da base: ${fmt(it.base)}">↺</button><button data-act="dif" data-i="${id}" title="Alternar BDI padrão / diferenciado">${it.dif?'<b>Dif.</b>':'Pad.'}</button></td><td class="r nw" data-u="${id}">${fmt(r.unit)}</td><td class="r nw" data-t="${id}"><b>${fmt(r.tot)}</b></td><td class="pc" data-pc="${id}">${pctCell(r)}</td><td class="acts">${mode==='all'?`<button data-act="nomat" data-i="${id}" class="${it.noMat?'active':''}" title="${it.noMat?'Incluir o material deste item':'Excluir o material deste item (só mão de obra)'}">${it.noMat?'+Mat':'−Mat'}</button>`:''}<button data-act="comp" data-i="${id}" title="Ver / editar composição">☰</button><button data-act="up" data-i="${id}" title="Subir">↑</button><button data-act="dn" data-i="${id}" title="Descer">↓</button><button data-act="dup" data-i="${id}" title="Duplicar">⧉</button><button data-act="del" data-i="${id}" title="Excluir">✕</button></td></tr>`});
     if(!G.items.length)rows+=`<tr><td></td><td colspan="${9+ncol}" class="mut">Etapa vazia. Use a busca acima para lançar serviços.</td></tr>`;
   });
   const cs=curStage();
   const seg=(v,l)=>`<button data-act="scope" data-v="${v}" class="${mode===v?'on':''}" aria-pressed="${mode===v}">${l}</button>`;
   $('#view').innerHTML=`
   <div class="bar"><select id="budSel" aria-label="Orçamento">${budOptions(b)}</select>
-    <button class="btn" data-act="new">+ Novo</button><button class="btn" data-act="clone">Duplicar</button><button class="btn" data-act="rm">Excluir</button><button class="btn" data-act="abc">% Curva ABC</button><button class="btn" data-act="inputs">Insumos da obra</button><button class="btn" data-act="undo" title="Ctrl+Z">↶ Desfazer</button><button class="btn" data-act="ver-save" title="Guardar uma cópia do orçamento como está agora">💾 Salvar versão</button><button class="btn" data-act="cli-hist" title="Versões e controle de alterações">🕘 Histórico</button>
+    <button class="btn" data-act="new">+ Novo</button><button class="btn" data-act="clone">Duplicar</button><button class="btn" data-act="rm">Excluir</button><button class="btn" data-act="abc">% Curva ABC</button><button class="btn" data-act="inputs">Insumos da obra</button><button class="btn" data-act="undo" title="Ctrl+Z">↶ Desfazer</button><button class="btn" data-act="ver-save" title="Guardar uma cópia do orçamento como está agora">💾 Salvar versão</button><button class="btn" data-act="cli-hist" title="Versões e controle de alterações">🕘 Histórico</button><button class="btn" data-act="pr-cmt" title="Comentários internos (não vão para o cliente)">💬 Comentários${openCmts(b.id)?' ('+openCmts(b.id)+')':''}</button><button class="btn" data-act="pr-scen" title="Comparar cenários econômico, intermediário e premium">⚖ Cenários</button>
     <span style="flex:1"></span><button class="btn gold" data-act="pdf">Gerar PDF</button><button class="btn send" data-act="send">Enviar ao cliente ➤</button></div>
   <div class="bar"><div class="seg" role="group" aria-label="O que calcular">${seg('all','Mão de obra + Materiais')}${seg('mo','Somente mão de obra')}${seg('mat','Somente materiais (excluir M.O.)')}</div>
     <span style="flex:1"></span><button class="btn" data-act="xmat">⬇ Planilha de materiais</button><button class="btn" data-act="xmo">⬇ Planilha de mão de obra</button><button class="btn" data-act="csv">⬇ Excel completo</button><button class="btn pri" data-act="conclude">✔ Concluir e gerar memorial</button></div>
-  ${clientCard(b)}
+  ${clientCard(b)}${proposalCard(b)}
   <div id="top">${topCard(R)}</div>
   <div id="warn">${w.length?'<div class="warn">'+w.map(esc).join('<br>')+'</div>':''}</div>
   <div class="bar"><div class="search"><input id="q" placeholder="Lançar serviço: digite código ou descrição (ex.: alvenaria bloco 14) e tecle Enter" autocomplete="off"><div id="sug"></div></div>
@@ -1504,7 +1538,7 @@ function applyCell(el){
 function makePDF(b,o){
   const R=calcBudget(b),comps=[];
   if(o.comps&&!o.client){const seen=new Set();R.stages.flatMap(G=>G.items).forEach(r=>{const l=itemComp(r.it),k=r.it.code+(r.it.comp?r.it.id:'');if(l&&!seen.has(k)){seen.add(k);comps.push({code:r.it.code,desc:r.it.desc,un:r.it.un,lines:l,total:compTotal(l)})}})}
-  return buildPDF(b,R,{client:o.client,showBDI:o.showBDI,showTax:o.showTax,pct:o.pct,abc:o.abc,comps,inputs:o.inputs&&!o.client?inputsOf(b):null,split:o.split!==false,brands:o.brands!==false,baseLabel:baseLabel(b),company:company(b)});
+  return buildPDF(b,R,{proposal:o.proposal?{showTotal:o.coverTotal!==false,scen:!!b.scenPdf,sections:proposalSections(b,R)}:null,client:o.client,showBDI:o.showBDI,showTax:o.showTax,pct:o.pct,abc:o.abc,comps,inputs:o.inputs&&!o.client?inputsOf(b):null,split:o.split!==false,brands:o.brands!==false,baseLabel:baseLabel(b),company:company(b)});
 }
 const pdfName=b=>'orcamento-'+fileSafe([b.number,b.client||b.name].filter(Boolean).join(' '))+'.pdf';
 const hasItems=b=>b.stages.some(s=>s.items.length);
@@ -1516,12 +1550,14 @@ function pdfModal(){
   ${c.name&&c.logo?'':'<p class="mut">Dica: cadastre o nome e o logotipo na aba "Minha empresa".</p>'}
   <label class="chk"><input type="radio" name="v" value="full" checked> Completo (custo, BDI e preço)</label>
   <label class="chk"><input type="radio" name="v" value="cli"> Versão para o cliente (só preços com BDI incluso)</label><hr>
+  ${ck('oX','<b>Proposta comercial</b>: capa com logotipo, apresentação, escopo detalhado, condições e aceite',true)}${ck('oV','Mostrar o valor total na capa',true)}
+  <p class="mut">Os textos da proposta ficam no cartão "Proposta comercial" da aba Orçamento.${b.scenPdf?' As três opções de cenário entram na proposta.':''}</p><hr>
   ${ck('oS','Colunas de mão de obra e materiais',true)}${ck('oM','Mostrar marcas / modelos sugeridos',true)}${ck('oP','Mostrar a % de cada item',false)}${ck('oA','Anexar curva ABC (itens do mais caro ao mais barato)',false)}
   <p class="mut">As opções abaixo valem só para o PDF completo:</p>
   ${ck('oB','Composição do BDI',true)}${ck('oT','Tributos por esfera',false)}${ck('oC','Anexar composições analíticas',false)}${ck('oI','Anexar relação de insumos',false)}
   <div class="bar" style="margin-top:12px"><button class="btn gold" id="ok">Baixar PDF</button><button class="btn" id="no">Fechar</button></div>`);
   $('#no',m).onclick=closeModal;
-  $('#ok',m).onclick=()=>{const on=id=>$('#'+id,m).checked;const data=makePDF(b,{client:$('[name=v]:checked',m).value==='cli',showBDI:on('oB'),showTax:on('oT'),split:on('oS'),brands:on('oM'),pct:on('oP'),abc:on('oA'),comps:on('oC'),inputs:on('oI')});closeModal();download(pdfName(b),data,'application/pdf')};
+  $('#ok',m).onclick=()=>{const on=id=>$('#'+id,m).checked;const data=makePDF(b,{client:$('[name=v]:checked',m).value==='cli',showBDI:on('oB'),showTax:on('oT'),split:on('oS'),brands:on('oM'),pct:on('oP'),abc:on('oA'),comps:on('oC'),inputs:on('oI'),proposal:on('oX'),coverTotal:on('oV')});closeModal();download(pdfName(b),data,'application/pdf')};
 }
 /* ---------- envio ao cliente ---------- */
 function waPhone(v){
@@ -2302,7 +2338,7 @@ function safeTotal(b){try{return calcBudget(JSON.parse(JSON.stringify(b))).total
 
 /* completa dados de versões antigas: cria o cadastro de clientes a partir dos orçamentos */
 function migrateClients(st){
-  st.versions=st.versions||{};st.audit=st.audit||{};st.trash=st.trash||[];
+  st.versions=st.versions||{};st.audit=st.audit||{};st.trash=st.trash||[];st.comments=st.comments||{};
   const fresh=!st.clients;st.clients=st.clients||[];
   st.budgets.forEach(b=>{
     if(!b.status)b.status='rasc';if(b.archived==null)b.archived=false;
@@ -2319,13 +2355,13 @@ function migrateClients(st){
 }
 
 /* ---------- controle de alterações ---------- */
-const BFIELDS={name:'Nome da obra',client:'Nome do cliente',clientDoc:'CPF/CNPJ do cliente',clientAddr:'Endereço do cliente',clientPhone:'Telefone do cliente',clientEmail:'E-mail do cliente',place:'Local da obra',number:'Nº do orçamento',date:'Data',validity:'Validade da proposta',notes:'Observações e condições',status:'Situação',archived:'Arquivado',method:'Método do BDI',workType:'Tipo de obra',rounding:'Arredondamento',scope:'Visão do cálculo',bdiManual:'BDI informado à mão (%)',gov:'Contratante público',concluded:'Concluído em'};
-const OTHER={memo:'Memorial descritivo',rooms:'Ambientes do memorial'};
+const BFIELDS={name:'Nome da obra',client:'Nome do cliente',clientDoc:'CPF/CNPJ do cliente',clientAddr:'Endereço do cliente',clientPhone:'Telefone do cliente',clientEmail:'E-mail do cliente',place:'Local da obra',number:'Nº do orçamento',date:'Data',validity:'Validade da proposta',notes:'Observações e condições',status:'Situação',archived:'Arquivado',method:'Método do BDI',workType:'Tipo de obra',rounding:'Arredondamento',scope:'Visão do cálculo',bdiManual:'BDI informado à mão (%)',gov:'Contratante público',concluded:'Concluído em',term:'Prazo de execução',intro:'Apresentação da proposta',scopeText:'Escopo detalhado',exclusions:'Não incluso',warranty:'Garantia',scenPick:'Opção recomendada',scenPdf:'Opções de cenário no PDF'};
+const OTHER={memo:'Memorial descritivo',rooms:'Ambientes do memorial',scen:'Cenários de proposta'};
 const SKIP=new Set(['id','stages','updated','created','bdi','bdi2','taxes','companyId','clientId',...Object.keys(BFIELDS),...Object.keys(OTHER)]);
 const BDIK={ac:'Administração central',s:'Seguro',r:'Risco',g:'Garantia',df:'Despesas financeiras',l:'Lucro'};
 const SCOPE={all:'Mão de obra + materiais',mo:'Somente mão de obra',mat:'Somente materiais'};
 function shv(v,k){
-  if(k==='status')return STATUS[v]||v||'-';if(k==='scope')return SCOPE[v||'all'];
+  if(k==='status')return STATUS[v]||v||'-';if(k==='scenPick')return ({eco:'Econômico',int:'Intermediário',pre:'Premium'})[v||'int'];if(k==='scope')return SCOPE[v||'all'];
   if(typeof v==='boolean')return v?'sim':'não';
   if(v==null||v==='')return '(vazio)';
   if(typeof v==='number')return fmtQ(v);
@@ -2552,8 +2588,8 @@ document.addEventListener('click',async e=>{
   else if(a==='ver-save'){const m=modal(`<h3>Salvar versão de "${esc(B().name)}"</h3><p class="mut">Guarda uma cópia do orçamento como está agora. Você pode comparar e restaurar depois.</p><label>Nome da versão<input id="vl" placeholder="ex.: Proposta inicial"></label><div class="bar" style="margin-top:12px"><button class="btn pri" id="ok">Salvar versão</button><button class="btn" id="no">Cancelar</button></div>`);const i=$('#vl',m);i.focus();const go=()=>{const n=saveVersion(B(),i.value);closeModal();toast(`Versão ${n} salva.`)};$('#ok',m).onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('#no',m).onclick=closeModal}
   else if(a==='cli-goto'){cliSel=B().clientId||'_none';tab='cli';render()}
   else if(a==='tr-res'){const x=S.trash[+t.dataset.k];if(!x)return;S.trash.splice(+t.dataset.k,1);createdNote.set(x.b.id,'Orçamento restaurado da lixeira');S.budgets.push(x.b);if(x.b.clientId&&!S.clients.some(c=>c.id===x.b.clientId))x.b.clientId=null;commit();drawCli();toast('Orçamento restaurado.')}
-  else if(a==='tr-del'){const x=S.trash[+t.dataset.k];if(x&&await ask(`Excluir definitivamente "${x.b.name||'sem nome'}", com versões e histórico? Não dá para desfazer.`,'Excluir definitivamente')){S.trash=S.trash.filter(y=>y!==x);delete S.versions[x.b.id];delete S.audit[x.b.id];save();drawCli()}}
-  else if(a==='tr-empty'){if(await ask(`Excluir definitivamente os ${S.trash.length} orçamento(s) da lixeira? Não dá para desfazer.`,'Esvaziar')){S.trash.forEach(x=>{delete S.versions[x.b.id];delete S.audit[x.b.id]});S.trash=[];save();drawCli()}}
+  else if(a==='tr-del'){const x=S.trash[+t.dataset.k];if(x&&await ask(`Excluir definitivamente "${x.b.name||'sem nome'}", com versões e histórico? Não dá para desfazer.`,'Excluir definitivamente')){S.trash=S.trash.filter(y=>y!==x);delete S.versions[x.b.id];delete S.audit[x.b.id];delete S.comments[x.b.id];save();drawCli()}}
+  else if(a==='tr-empty'){if(await ask(`Excluir definitivamente os ${S.trash.length} orçamento(s) da lixeira? Não dá para desfazer.`,'Esvaziar')){S.trash.forEach(x=>{delete S.versions[x.b.id];delete S.audit[x.b.id];delete S.comments[x.b.id]});S.trash=[];save();drawCli()}}
 });
 document.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
@@ -2566,6 +2602,132 @@ document.addEventListener('change',e=>{
   if(d.b&&CLI_MAP[d.b]){if(syncFromBudget(B(),d.b))render()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='cliq'){cliQ=e.target.value;drawCli()}});
+/* ===== PROPOSTA COMERCIAL, CENÁRIOS E COMENTÁRIOS INTERNOS =====
+   Orçamento: intro, scopeText, term, warranty, exclusions (textos da proposta),
+              scen {eco,int,pre: {name,desc,mat,mo,lucro}}, scenPick (cenário proposto), scenPdf (mostrar opções no PDF)
+   S.comments[idOrçamento] = [{id,at,by,text,item,done}]  (nunca vão para o PDF) */
+const SCEN_KEYS=['eco','int','pre'];
+const defScen=()=>({
+  eco:{name:'Econômico',desc:'Materiais de linha básica, com o mesmo escopo de serviços.',mat:-15,mo:0,lucro:null},
+  int:{name:'Intermediário',desc:'Materiais de linha intermediária, como orçado.',mat:0,mo:0,lucro:null},
+  pre:{name:'Premium',desc:'Materiais e acabamentos de alto padrão, com execução mais detalhada.',mat:35,mo:10,lucro:null}});
+const scenOf=b=>{const d=defScen(),s=b.scen||{};SCEN_KEYS.forEach(k=>d[k]=Object.assign(d[k],s[k]||{}));return d};
+/* orçamento ajustado pelo cenário: % sobre o custo de material e de mão de obra; lucro opcional no BDI */
+function scenBudget(b,sc){
+  const x=JSON.parse(JSON.stringify(b));hydrate(x);
+  const fm=1+(+sc.mat||0)/100,fo=1+(+sc.mo||0)/100;
+  x.stages.forEach(s=>s.items.forEach(it=>{
+    const c=+it.cost||0;
+    if(it.share==null){it.cost=round2(c*fm)}
+    else{const mo=c*it.share,ma=c-mo,n=mo*fo+ma*fm;it.cost=round2(n);it.share=n>0?mo*fo/n:0}
+    if(it.comp)delete it.comp;
+  }));
+  if(sc.lucro!=null&&sc.lucro!==''){x.bdi.l=+sc.lucro;x.bdiManual=null}
+  return x;
+}
+function scenResults(b){const S3=scenOf(b);return SCEN_KEYS.map(k=>{const sc=S3[k],R=calcBudget(scenBudget(b,sc));return {k,sc,R}})}
+
+/* ---------- cartão "Proposta comercial" na aba Orçamento ---------- */
+let propOpen=false;
+function proposalCard(b){
+  const ta=(k,l,ph,rows=3)=>`<label class="wide">${l}<textarea data-b="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(b[k]||'')}</textarea></label>`;
+  return `<details class="card" id="prop" ${propOpen?'open':''}><summary><b>Proposta comercial</b> <span class="mut">capa, apresentação, escopo detalhado e condições que vão no PDF</span></summary><div class="grid" style="margin-top:10px">
+  ${field('term','Prazo de execução',b.term||'')}
+  ${ta('intro','Apresentação (carta ao cliente)','ex.: Agradecemos a oportunidade de apresentar nossa proposta para a obra...',2)}
+  ${ta('scopeText','Escopo detalhado dos serviços','Descreva o que será executado. Se ficar em branco, o PDF lista as etapas e os serviços do orçamento.',5)}
+  ${ta('exclusions','Não incluso nesta proposta','ex.: projetos legais, taxas e alvarás, ligações definitivas de água e energia...',2)}
+  ${ta('warranty','Garantia','ex.: 5 anos para solidez e segurança (art. 618 do Código Civil); 1 ano para acabamentos.',2)}
+  </div><div class="bar" style="margin-top:8px"><button class="btn" data-act="pr-scope">Preencher escopo a partir das etapas</button><button class="btn" data-act="pr-scen">⚖ Cenários: econômico, intermediário e premium</button><span style="flex:1"></span><button class="btn gold" data-act="pdf">Gerar proposta em PDF</button></div>
+  <p class="mut">As condições de pagamento vêm do campo "Observações e condições de pagamento", no cartão do cliente.</p></details>`;
+}
+function scopeAuto(b){
+  return b.stages.filter(s=>s.items.some(i=>i.qty>0)).map((s,i)=>`${i+1}. ${s.name}: `+s.items.filter(it=>it.qty>0).map(it=>`${it.desc} (${fmtQ(it.qty)} ${it.un})`).join('; ')+'.').join('\n');
+}
+/* seções do PDF da proposta */
+function proposalSections(b,R){
+  const sec=[];
+  if((b.intro||'').trim())sec.push({title:'APRESENTAÇÃO',text:b.intro});
+  sec.push((b.scopeText||'').trim()?{title:'ESCOPO DOS SERVIÇOS',text:b.scopeText}:{title:'ESCOPO DOS SERVIÇOS',text:scopeAuto(b)});
+  if(b.scenPdf){const rs=scenResults(b);sec.push({title:'OPÇÕES DE INVESTIMENTO',text:`Apresentamos três opções para a mesma obra, com o mesmo escopo de serviços. A opção destacada é a que recomendamos. A planilha a seguir detalha o orçamento base, de R$ ${fmt(R.total)}.`,cards:rs.map(r=>({name:r.sc.name,total:r.R.total,desc:r.sc.desc,hl:r.k===(b.scenPick||'int')}))})}
+  sec.push({title:'INVESTIMENTO',text:`Valor total da proposta: R$ ${fmt(R.total)}, conforme planilha a seguir.`});
+  if((b.term||'').trim())sec.push({title:'PRAZO DE EXECUÇÃO',text:b.term});
+  if((b.notes||'').trim())sec.push({title:'CONDIÇÕES DE PAGAMENTO E OBSERVAÇÕES',text:b.notes});
+  if((b.warranty||'').trim())sec.push({title:'GARANTIA',text:b.warranty});
+  if((b.exclusions||'').trim())sec.push({title:'NÃO INCLUSO NESTA PROPOSTA',text:b.exclusions});
+  if((b.validity||'').trim())sec.push({title:'VALIDADE',text:`Esta proposta é válida por ${b.validity} a partir da data de emissão.`});
+  return sec;
+}
+
+/* ---------- cenários ---------- */
+function scenModal(){
+  const b=B();if(!hasItems(b))return toast('Lance ao menos um serviço antes de comparar cenários.');
+  const S3=scenOf(b),rs=scenResults(b),pick=b.scenPick||'int',cur=calcBudget(b).total;
+  const inp=(k,f,v,w=70)=>`<input data-sc="${k}.${f}" value="${esc(v==null?'':(typeof v==='number'?fmtQ(v):v))}" style="width:${w}px" class="${typeof v==='number'||v==null?'r':''}">`;
+  const stRows=b.stages.map((s,i)=>`<tr><td>${i+1}. ${esc(s.name)}</td>${rs.map(r=>`<td class="r">${fmt(r.R.stages[i]?r.R.stages[i].total:0)}</td>`).join('')}</tr>`).join('');
+  const m=modal(`<h3>Comparação de cenários</h3><p class="mut">Cada cenário aplica um percentual sobre o custo de materiais e de mão de obra de todos os itens (itens sem separação usam o percentual de materiais). Os percentuais iniciais são só sugestões: ajuste para a sua realidade. O lucro em branco mantém o BDI atual.</p>
+  <div class="tw"><table><thead><tr><th></th>${SCEN_KEYS.map(k=>`<th>${inp(k,'name',S3[k].name,130)}</th>`).join('')}</tr></thead><tbody>
+  <tr><td>Descrição (vai no PDF)</td>${SCEN_KEYS.map(k=>`<td><textarea data-sc="${k}.desc" rows="2" style="width:100%;min-width:150px">${esc(S3[k].desc)}</textarea></td>`).join('')}</tr>
+  <tr><td>Materiais (%)</td>${SCEN_KEYS.map(k=>`<td>${inp(k,'mat',+S3[k].mat||0)}</td>`).join('')}</tr>
+  <tr><td>Mão de obra (%)</td>${SCEN_KEYS.map(k=>`<td>${inp(k,'mo',+S3[k].mo||0)}</td>`).join('')}</tr>
+  <tr><td>Lucro no BDI (%)</td>${SCEN_KEYS.map(k=>`<td>${inp(k,'lucro',S3[k].lucro==null||S3[k].lucro===''?null:+S3[k].lucro)}</td>`).join('')}</tr>
+  <tr><td>Custo direto</td>${rs.map(r=>`<td class="r">${money(r.R.direct)}</td>`).join('')}</tr>
+  <tr><td>BDI</td>${rs.map(r=>`<td class="r">${fmt(r.R.A.used*100)}% · ${money(r.R.bdiValue)}</td>`).join('')}</tr>
+  <tr><td><b>Preço total</b></td>${rs.map(r=>`<td class="r"><b>${money(r.R.total)}</b><br><span class="mut">${cur?(r.R.total>=cur?'+':'')+fmt((r.R.total/cur-1)*100,1)+'% sobre o orçamento':''}</span></td>`).join('')}</tr>
+  ${stRows}
+  <tr><td>Opção recomendada (destaque no PDF)</td>${SCEN_KEYS.map(k=>`<td><label class="chk"><input type="radio" name="scp" value="${k}" ${k===pick?'checked':''}> recomendar</label></td>`).join('')}</tr>
+  <tr><td></td>${SCEN_KEYS.map(k=>`<td><button class="btn sm" data-mk="${k}">Criar orçamento deste cenário</button></td>`).join('')}</tr>
+  </tbody></table></div>
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="scpdf" ${b.scenPdf?'checked':''}> Mostrar as três opções na proposta em PDF</label><p class="mut">A planilha do PDF sempre mostra este orçamento. Para detalhar outra opção, use "Criar orçamento deste cenário" e gere o PDF dele.</p>
+  <div class="bar" style="margin-top:12px"><button class="btn" id="screset">Voltar aos percentuais sugeridos</button><span style="flex:1"></span><button class="btn" id="no">Fechar</button></div>`);
+  m.querySelectorAll('[data-sc]').forEach(el=>el.onchange=()=>{
+    const [k,f]=el.dataset.sc.split('.'),sc=scenOf(b);
+    if(f==='name'||f==='desc')sc[k][f]=el.value;
+    else if(f==='lucro'&&!el.value.trim())sc[k].lucro=null;
+    else{const v=evalExpr(el.value||'0');if(!isFinite(v)||(f!=='lucro'&&v<=-100))return toast('Valor inválido.');sc[k][f]=v}
+    b.scen=sc;commit();scenModal();
+  });
+  m.querySelectorAll('[name=scp]').forEach(el=>el.onchange=()=>{b.scenPick=el.value;commit()});
+  $('#scpdf',m).onchange=e=>{b.scenPdf=e.target.checked;commit()};
+  $('#screset',m).onclick=()=>{delete b.scen;commit();scenModal()};
+  $('#no',m).onclick=()=>{closeModal();render()};
+  m.querySelectorAll('[data-mk]').forEach(el=>el.onclick=()=>{
+    const sc=scenOf(b)[el.dataset.mk],n=scenBudget(b,sc);
+    n.stages.forEach(s=>s.items.forEach(it=>{it.id=uid();it.manual=Math.abs(it.cost-it.base)>0.00001;if(it.shareSrc!=='man'&&it.share!=null)it.shareSrc='man'}));
+    Object.assign(n,{id:uid(),name:`${b.name} (${sc.name})`,status:'rasc',archived:false,created:nowISO(),updated:nowISO(),scenPdf:false});delete n.scen;
+    createdNote.set(n.id,`Criado a partir do cenário ${sc.name} de "${b.name}"`);
+    S.budgets.push(n);S.cur=n.id;closeModal();commit();render();toast(`Orçamento "${n.name}" criado. Ajuste os itens que mudam de especificação.`);
+  });
+}
+
+/* ---------- comentários internos ---------- */
+const cmts=id=>S.comments[id]||(S.comments[id]=[]);
+const openCmts=id=>(S.comments[id]||[]).filter(c=>!c.done).length;
+const cmtMark=(b,itemId)=>{const n=(S.comments[b.id]||[]).filter(c=>!c.done&&c.item===itemId).length;return n?` <button class="cmark" data-act="pr-cmt" data-item="${itemId}" title="${n} comentário(s) interno(s) em aberto">💬${n}</button>`:''};
+function cmtModal(itemId){
+  const b=B(),L=cmts(b.id),items=b.stages.flatMap((s,si)=>s.items.map((it,ii)=>({id:it.id,label:`${si+1}.${ii+1} ${it.desc.slice(0,60)}`}))),lab=id=>(items.find(i=>i.id===id)||{}).label||'(item excluído)';
+  const rows=L.slice().reverse().map(c=>`<div class="cmt ${c.done?'done':''}"><div class="mut"><b>${esc(c.by)}</b> · ${when(c.at)}${c.item?` · item ${esc(lab(c.item))}`:''}</div><div style="white-space:pre-wrap">${esc(c.text)}</div><div class="bar" style="margin:4px 0 0"><label class="chk"><input type="checkbox" data-cd="${c.id}" ${c.done?'checked':''}> resolvido</label>${c.by===who()?`<button class="btn sm" data-cx="${c.id}">Excluir</button>`:''}</div></div>`).join('');
+  const m=modal(`<h3>Comentários internos: ${esc(b.name)}</h3><p class="mut">Anotações da equipe sobre esta proposta. Elas nunca aparecem no PDF nem nas mensagens ao cliente.</p>
+  ${userName?'':'<div class="warn">Informe seu nome no botão 👤 da aba Clientes para assinar os comentários.</div>'}
+  <label>Sobre<select id="ci"><option value="">A proposta em geral</option>${items.map(i=>`<option value="${i.id}" ${i.id===itemId?'selected':''}>${esc(i.label)}</option>`).join('')}</select></label>
+  <label style="margin-top:6px">Comentário<textarea id="ct" rows="3" placeholder="ex.: confirmar com o cliente o padrão do porcelanato"></textarea></label>
+  <div class="bar" style="margin-top:8px"><button class="btn pri" id="cadd">Adicionar comentário</button></div>
+  <div style="max-height:45vh;overflow:auto">${rows||'<p class="mut">Nenhum comentário ainda.</p>'}</div>
+  <div class="bar" style="margin-top:12px"><button class="btn" id="no">Fechar</button></div>`);
+  const ct=$('#ct',m);ct.focus();
+  $('#cadd',m).onclick=()=>{const t=ct.value.trim();if(!t)return toast('Escreva o comentário.');const item=$('#ci',m).value||null;L.push({id:uid(),at:nowISO(),by:who(),text:t.slice(0,4000),item,done:false});logChange(b.id,[{k:'_cmt',t:'Comentário interno adicionado'+(item?' no item '+lab(item):'')+': '+t.slice(0,80)}]);save();cmtModal(itemId)};
+  m.querySelectorAll('[data-cd]').forEach(el=>el.onchange=()=>{const c=L.find(x=>x.id===el.dataset.cd);if(c){c.done=el.checked;save();cmtModal(itemId)}});
+  m.querySelectorAll('[data-cx]').forEach(el=>el.onclick=()=>{S.comments[b.id]=L.filter(x=>x.id!==el.dataset.cx);save();cmtModal(itemId)});
+  $('#no',m).onclick=()=>{closeModal();if(tab==='orc')render()};
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!/^pr-/.test(a))return;
+  e.preventDefault();const b=B();
+  if(a==='pr-scen')scenModal();
+  else if(a==='pr-cmt')cmtModal(t.dataset.item||null);
+  else if(a==='pr-scope'){(async()=>{if((b.scopeText||'').trim()&&!await ask('Substituir o escopo atual pelo gerado a partir das etapas?','Substituir'))return;b.scopeText=scopeAuto(b);commit();propOpen=true;render()})()}
+});
+document.addEventListener('toggle',e=>{if(e.target.id==='prop')propOpen=e.target.open},true);
 /* ===== IA fora do claude.ai (ex.: GitHub Pages): chave própria da API da Anthropic =====
    A chave fica só no navegador de quem a cadastrou (localStorage). O SDK oficial é carregado
    sob demanda do arquivo anthropic-sdk.js, publicado ao lado do index.html. */
