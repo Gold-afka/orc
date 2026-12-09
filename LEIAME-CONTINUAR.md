@@ -4,7 +4,7 @@
 - Responder em português do Brasil.
 - Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
 - NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
-  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, ui4, clients (.js).
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, ui4, clients, apikey (.js).
 - Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
   (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
   Publicar primeiro como privado.
@@ -42,3 +42,11 @@
 - commit(prefixo) chama auditDiff(), que compara o estado anterior com o atual e registra as diferenças (agrupa alterações seguidas da mesma pessoa em até 2 min).
 - Nome de quem usa: chave "user" no IndexedDB, só no navegador (não vai no backup).
 - Ao marcar "Enviado ao cliente" o app salva uma versão automática.
+
+## Leitura de projeto por fotos (09/12/2026, photo.js)
+- Aba "Importar projeto" aceita JPG/JPEG, PNG, WebP, AVIF, GIF, HEIC/HEIF, RAW (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF etc.), TIFF, BMP, PSD/PSB, AI, EPS e SVG/SVGZ (até 20 fotos, 200 MB cada).
+- Conversão no navegador: HEIC/HEIF com heic2any (vendor/heic2any.min.js), TIFF com UTIF + pako (vendor/utif.js), RAW pela pré-visualização JPEG embutida, PSD pela imagem composta (ou miniatura), AI pela parte PDF (PDF.js), EPS pela pré-visualização TIFF/JPEG. EPS só PostScript não é desenhado (mostra como exportar).
+- As bibliotecas da pasta vendor/ são carregadas sob demanda; fora do GitHub Pages o app tenta o CDN jsDelivr.
+- A IA recebe a foto inteira e 4 recortes ampliados e devolve diagnóstico (elemento, materiais, cor, estado, patologias: fissura/trinca/rachadura/fenda etc.) e itens no mesmo formato da leitura de PDF (linesFromAI).
+- Ao criar o orçamento, o diagnóstico vai para Observações (sai no PDF) e para o texto do ambiente no Memorial.
+- Nova categoria MODELO "REC" (recuperação e manutenção de fachadas), preços estimativos.
