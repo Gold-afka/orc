@@ -19,7 +19,7 @@ function safeTotal(b){try{return calcBudget(JSON.parse(JSON.stringify(b))).total
 
 /* completa dados de versões antigas: cria o cadastro de clientes a partir dos orçamentos */
 function migrateClients(st){
-  st.versions=st.versions||{};st.audit=st.audit||{};st.trash=st.trash||[];
+  st.versions=st.versions||{};st.audit=st.audit||{};st.trash=st.trash||[];st.comments=st.comments||{};
   const fresh=!st.clients;st.clients=st.clients||[];
   st.budgets.forEach(b=>{
     if(!b.status)b.status='rasc';if(b.archived==null)b.archived=false;
@@ -36,13 +36,13 @@ function migrateClients(st){
 }
 
 /* ---------- controle de alterações ---------- */
-const BFIELDS={name:'Nome da obra',client:'Nome do cliente',clientDoc:'CPF/CNPJ do cliente',clientAddr:'Endereço do cliente',clientPhone:'Telefone do cliente',clientEmail:'E-mail do cliente',place:'Local da obra',number:'Nº do orçamento',date:'Data',validity:'Validade da proposta',notes:'Observações e condições',status:'Situação',archived:'Arquivado',method:'Método do BDI',workType:'Tipo de obra',rounding:'Arredondamento',scope:'Visão do cálculo',bdiManual:'BDI informado à mão (%)',gov:'Contratante público',concluded:'Concluído em'};
-const OTHER={memo:'Memorial descritivo',rooms:'Ambientes do memorial'};
+const BFIELDS={name:'Nome da obra',client:'Nome do cliente',clientDoc:'CPF/CNPJ do cliente',clientAddr:'Endereço do cliente',clientPhone:'Telefone do cliente',clientEmail:'E-mail do cliente',place:'Local da obra',number:'Nº do orçamento',date:'Data',validity:'Validade da proposta',notes:'Observações e condições',status:'Situação',archived:'Arquivado',method:'Método do BDI',workType:'Tipo de obra',rounding:'Arredondamento',scope:'Visão do cálculo',bdiManual:'BDI informado à mão (%)',gov:'Contratante público',concluded:'Concluído em',term:'Prazo de execução',intro:'Apresentação da proposta',scopeText:'Escopo detalhado',exclusions:'Não incluso',warranty:'Garantia',scenPick:'Opção recomendada',scenPdf:'Opções de cenário no PDF'};
+const OTHER={memo:'Memorial descritivo',rooms:'Ambientes do memorial',scen:'Cenários de proposta'};
 const SKIP=new Set(['id','stages','updated','created','bdi','bdi2','taxes','companyId','clientId',...Object.keys(BFIELDS),...Object.keys(OTHER)]);
 const BDIK={ac:'Administração central',s:'Seguro',r:'Risco',g:'Garantia',df:'Despesas financeiras',l:'Lucro'};
 const SCOPE={all:'Mão de obra + materiais',mo:'Somente mão de obra',mat:'Somente materiais'};
 function shv(v,k){
-  if(k==='status')return STATUS[v]||v||'-';if(k==='scope')return SCOPE[v||'all'];
+  if(k==='status')return STATUS[v]||v||'-';if(k==='scenPick')return ({eco:'Econômico',int:'Intermediário',pre:'Premium'})[v||'int'];if(k==='scope')return SCOPE[v||'all'];
   if(typeof v==='boolean')return v?'sim':'não';
   if(v==null||v==='')return '(vazio)';
   if(typeof v==='number')return fmtQ(v);
@@ -269,8 +269,8 @@ document.addEventListener('click',async e=>{
   else if(a==='ver-save'){const m=modal(`<h3>Salvar versão de "${esc(B().name)}"</h3><p class="mut">Guarda uma cópia do orçamento como está agora. Você pode comparar e restaurar depois.</p><label>Nome da versão<input id="vl" placeholder="ex.: Proposta inicial"></label><div class="bar" style="margin-top:12px"><button class="btn pri" id="ok">Salvar versão</button><button class="btn" id="no">Cancelar</button></div>`);const i=$('#vl',m);i.focus();const go=()=>{const n=saveVersion(B(),i.value);closeModal();toast(`Versão ${n} salva.`)};$('#ok',m).onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};$('#no',m).onclick=closeModal}
   else if(a==='cli-goto'){cliSel=B().clientId||'_none';tab='cli';render()}
   else if(a==='tr-res'){const x=S.trash[+t.dataset.k];if(!x)return;S.trash.splice(+t.dataset.k,1);createdNote.set(x.b.id,'Orçamento restaurado da lixeira');S.budgets.push(x.b);if(x.b.clientId&&!S.clients.some(c=>c.id===x.b.clientId))x.b.clientId=null;commit();drawCli();toast('Orçamento restaurado.')}
-  else if(a==='tr-del'){const x=S.trash[+t.dataset.k];if(x&&await ask(`Excluir definitivamente "${x.b.name||'sem nome'}", com versões e histórico? Não dá para desfazer.`,'Excluir definitivamente')){S.trash=S.trash.filter(y=>y!==x);delete S.versions[x.b.id];delete S.audit[x.b.id];save();drawCli()}}
-  else if(a==='tr-empty'){if(await ask(`Excluir definitivamente os ${S.trash.length} orçamento(s) da lixeira? Não dá para desfazer.`,'Esvaziar')){S.trash.forEach(x=>{delete S.versions[x.b.id];delete S.audit[x.b.id]});S.trash=[];save();drawCli()}}
+  else if(a==='tr-del'){const x=S.trash[+t.dataset.k];if(x&&await ask(`Excluir definitivamente "${x.b.name||'sem nome'}", com versões e histórico? Não dá para desfazer.`,'Excluir definitivamente')){S.trash=S.trash.filter(y=>y!==x);delete S.versions[x.b.id];delete S.audit[x.b.id];delete S.comments[x.b.id];save();drawCli()}}
+  else if(a==='tr-empty'){if(await ask(`Excluir definitivamente os ${S.trash.length} orçamento(s) da lixeira? Não dá para desfazer.`,'Esvaziar')){S.trash.forEach(x=>{delete S.versions[x.b.id];delete S.audit[x.b.id];delete S.comments[x.b.id]});S.trash=[];save();drawCli()}}
 });
 document.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
