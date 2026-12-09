@@ -20,7 +20,7 @@ function laborShare(lines,resolve,depth=0,path=new Set()){
   return tot>0?mo/tot:null;
 }
 /* percentuais ESTIMADOS para serviços MODELO sem composição */
-const EST_SHARE={PRE:.45,DEM:.85,TER:.7,FUN:.35,EST:.35,ALV:.45,COB:.3,IMP:.35,REV:.55,PIS:.35,ESQ:.15,PIN:.65,HID:.4,ELE:.45,CLI:.35,EXT:.4,FIN:.8};
+const EST_SHARE={PRE:.45,DEM:.85,TER:.7,FUN:.35,EST:.35,ALV:.45,COB:.3,IMP:.35,REV:.55,PIS:.35,ESQ:.15,PIN:.65,HID:.4,ELE:.45,CLI:.35,EXT:.4,FIN:.8,REC:.6};
 const EST_FIX={'M-FIN-002':1,'M-FIN-003':1,'M-FIN-004':0,'M-TER-002':.2,'M-TER-006':.15,'M-DEM-007':.4};
 function estShare(code){if(code in EST_FIX)return EST_FIX[code];const m=/^M-([A-Z]{3})-/.exec(code||'');return m&&m[1] in EST_SHARE?EST_SHARE[m[1]]:null}
 

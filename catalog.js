@@ -101,6 +101,19 @@ Pintura esmalte em esquadrias de madeira|m2|34
 Pintura esmalte em superfície metálica com fundo|m2|42
 Verniz em madeira|m2|31
 Pintura de piso com tinta acrílica|m2|24
+REC|Recuperação e manutenção de fachadas e estruturas
+Lavagem de fachada com hidrojateamento|m2|9
+Tratamento de fissuras com selante acrílico e pintura elástica|m|38
+Tratamento de trincas com abertura em V, tela de poliéster e argamassa|m|62
+Recuperação de rachadura em alvenaria com grampeamento (costura)|m|145
+Remoção de reboco solto e recomposição com chapisco e reboco|m2|78
+Recuperação de concreto com tratamento de armadura exposta|m2|420
+Raspagem e lixamento de pintura solta|m2|11
+Tratamento de mofo e eflorescência com solução específica|m2|14
+Reassentamento de revestimento cerâmico de fachada|m2|165
+Rejuntamento de revestimento cerâmico de fachada|m2|32
+Hidrofugante (silicone) em fachada|m2|18
+Revisão de rufos, calhas e vedações com selante PU|m|28
 HID|Instalações hidrossanitárias
 Ponto de água fria, completo|pt|185
 Ponto de água quente, completo|pt|290
