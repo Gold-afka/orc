@@ -35,7 +35,7 @@ function migrate(st){
     if(!b.workType)b.workType='edif';
     delete b.company;delete b.author;delete b.crea;
   });
-  return migrateClients(st);
+  return migrateCalc(migrateClients(st));
 }
 /* Acórdão TCU 2622/2013: [1º quartil, médio, 3º quartil] */
 const TCU={
@@ -530,7 +530,7 @@ function reprice(){
 /* ---------- eventos ---------- */
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase})[tab]();totals();
+  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase,calc:vCalc,diar:vDiario,estr:vEstr})[tab]();totals();
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
@@ -611,7 +611,7 @@ document.addEventListener('keydown',e=>{
 (async()=>{
   idb=await openDB();if(!idb)persistOK=false;
   const s=await kvGet('state'),sn=await kvGet('sinapi');
-  if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id;migrateClients(S)}
+  if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id;migrateCalc(migrateClients(S))}
   userName=(await kvGet('user'))||'';
   if(sn&&sn.items)SINAPI=sn;
   await loadExt();

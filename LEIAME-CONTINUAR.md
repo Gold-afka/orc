@@ -4,7 +4,7 @@
 - Responder em português do Brasil.
 - Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
 - NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
-  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, ui4, clients, apikey (.js).
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, ui4, clients, proposal, calcdata, calc, calcui, calc2, diario, estrut, apikey (.js).
 - Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
   (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
   Publicar primeiro como privado.
@@ -50,3 +50,12 @@
 - A IA recebe a foto inteira e 4 recortes ampliados e devolve diagnóstico (elemento, materiais, cor, estado, patologias: fissura/trinca/rachadura/fenda etc.) e itens no mesmo formato da leitura de PDF (linesFromAI).
 - Ao criar o orçamento, o diagnóstico vai para Observações (sai no PDF) e para o texto do ambiente no Memorial.
 - Nova categoria MODELO "REC" (recuperação e manutenção de fachadas), preços estimativos.
+
+## Calculadoras, Diário de obra e Estrutural (16/12/2026)
+- Três botões novos no topo: 🧮 Calculadoras (tab "calc"), 📒 Diário de obra ("diar"), 🏗 Estrutural ("estr").
+- calcdata.js: dados de referência editáveis. Custo do m² SINAPI/IBGE por UF (out/2026) gera o fator do estado; preços de materiais (MAT), serviços prontos, diárias e salários são médias nacionais estimadas (dez/2026) × fator da UF. CUB: valores conferidos para SP, MG, DF, BA (out/26), PR (set/26), PB (ago/26); demais UFs são estimativas marcadas na tela.
+- calc.js: catálogo CALCS (38 calculadoras: {id,g,n,ic,loss,f:[campos],c(v,L)}). Campos len/area/vol têm seletor de unidade (m/cm/mm, m²/cm²/ha, m³/L) e aceitam contas. runCalc aplica a perda (5–15%, editável por calculadora), junta itens iguais e arredonda unidades de compra.
+- calcui.js: tela, lista "Orçamento de material" (S.calc.list), lançamento no orçamento como itens AVULSO (100% material), Excel. migrateCalc() cria S.calc, S.diario e S.estr (entram no backup).
+- calc2.js: conversor, custos por estado, serviço pronto, reforma/parcela (Price/SAC, Reforma Casa Brasil), mão de obra (encargos A+B+C+A×B, regimes não desonerado / transição 2026 INSS 10% + CPRB 2,7% / desonerado), diárias por UF, orçamento CUB (NBR 12721), ficha CNO, utilidades.
+- diario.js: RDO por obra (clima, efetivo, serviços, materiais, ocorrências, visitas, até 6 fotos JPEG reduzidas), PDF próprio (miniPDF) e Excel.
+- estrut.js: pré-dimensionamento (viga com diagramas V/M e flecha, flexão/cisalhamento NBR 6118, pilar por área de influência, laje maciça por Marcus, sapata, perfis metálicos, viga metálica, cargas NBR 6120). Avisos de que não substitui projeto com ART.
