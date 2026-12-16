@@ -110,8 +110,27 @@ table.bases{width:100%}table.bases td{vertical-align:top}table.bases td:first-ch
 tr.arch td{color:var(--mut);background:#fafafa}tr.cur td{background:#fffbea}
 .cmark{border:0;background:#fff3d6;border-radius:8px;font-size:10.5px;padding:0 4px;cursor:pointer;margin-left:3px}
 .cmt{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:5px;padding:7px 10px;margin-top:8px}.cmt.done{opacity:.6;border-left-color:var(--line)}
+/* calculadoras, diário de obra e estrutural */
+.cx-nav .btn{font-size:12.5px}
+.cx-grid{display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:900px){.cx-grid{grid-template-columns:1fr}.cx-list{max-height:40vh}}
+.cx-list{max-height:78vh;overflow:auto;padding:8px}
+.cx-list>input{width:100%;margin-bottom:6px}
+.cx-g{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--mut);margin:10px 4px 4px;letter-spacing:.02em}
+.cx-item{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:5px;cursor:pointer;font:inherit;color:inherit}
+.cx-item:hover{background:var(--sel)}.cx-item.on{background:var(--navy);color:#fff}.cx-item.on .mut{color:#cdd9e5}
+.cx-in{display:flex;gap:4px}.cx-in input{flex:1;min-width:0}.cx-in select{width:auto;padding:6px 4px}
+.cx-u{align-self:center;color:var(--mut);font-size:12px;white-space:nowrap}
+td.cx-p{padding:0 3px;background:var(--cell)}td.cx-p input{border:0;background:transparent;text-align:right;width:100%;padding:5px 3px}td.cx-p.man{background:#ffe3b0}
+tr.stage td{background:var(--sel);font-weight:600}
+.cx-kpi b{font-size:14px}
+.dphotos{display:flex;flex-wrap:wrap;gap:10px}.dphotos figure{margin:0;width:180px;display:flex;flex-direction:column;gap:4px}.dphotos img{width:180px;height:135px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}
+.esdiag{margin:10px 0 0}.esdiag figcaption{font-size:12px;color:var(--mut)}.esdiag svg{width:100%;max-width:560px;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%}
+.cx-grid>*{min-width:0}.cx-in select{flex:none}
+@media(max-width:600px){#cxuf{max-width:150px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 </style></head><body>
-<header><h1>Orça<b>Obra</b></h1><nav><button data-tab="cli">Clientes</button><button data-tab="orc">Orçamento</button><button data-tab="proj">Importar projeto</button><button data-tab="memo">Memorial</button><button data-tab="emp">Minha empresa</button><button data-tab="bdi">BDI e Impostos</button><button data-tab="bases">Bases estaduais</button><button data-tab="serv">Serviços</button><button data-tab="base">SINAPI e backup</button></nav><button class="aibtn" data-act="ai">✨ IA de Obra</button><span id="saved"></span></header>
+<header><h1>Orça<b>Obra</b></h1><nav><button data-tab="cli">Clientes</button><button data-tab="orc">Orçamento</button><button data-tab="calc">🧮 Calculadoras</button><button data-tab="diar">📒 Diário de obra</button><button data-tab="estr">🏗 Estrutural</button><button data-tab="proj">Importar projeto</button><button data-tab="memo">Memorial</button><button data-tab="emp">Minha empresa</button><button data-tab="bdi">BDI e Impostos</button><button data-tab="bases">Bases estaduais</button><button data-tab="serv">Serviços</button><button data-tab="base">SINAPI e backup</button></nav><button class="aibtn" data-act="ai">✨ IA de Obra</button><span id="saved"></span></header>
 <main id="view">Carregando…</main><div id="totals"></div><div id="modal" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script>
 /* ===== NÚCLEO: cálculo, leitura de planilhas e PDF (sem DOM) ===== */
@@ -1303,7 +1322,7 @@ function migrate(st){
     if(!b.workType)b.workType='edif';
     delete b.company;delete b.author;delete b.crea;
   });
-  return migrateClients(st);
+  return migrateCalc(migrateClients(st));
 }
 /* Acórdão TCU 2622/2013: [1º quartil, médio, 3º quartil] */
 const TCU={
@@ -1798,7 +1817,7 @@ function reprice(){
 /* ---------- eventos ---------- */
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase})[tab]();totals();
+  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase,calc:vCalc,diar:vDiario,estr:vEstr})[tab]();totals();
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
@@ -1879,7 +1898,7 @@ document.addEventListener('keydown',e=>{
 (async()=>{
   idb=await openDB();if(!idb)persistOK=false;
   const s=await kvGet('state'),sn=await kvGet('sinapi');
-  if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id;migrateClients(S)}
+  if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id;migrateCalc(migrateClients(S))}
   userName=(await kvGet('user'))||'';
   if(sn&&sn.items)SINAPI=sn;
   await loadExt();
@@ -3020,6 +3039,953 @@ document.addEventListener('click',e=>{
   else if(a==='pr-scope'){(async()=>{if((b.scopeText||'').trim()&&!await ask('Substituir o escopo atual pelo gerado a partir das etapas?','Substituir'))return;b.scopeText=scopeAuto(b);commit();propOpen=true;render()})()}
 });
 document.addEventListener('toggle',e=>{if(e.target.id==='prop')propOpen=e.target.open},true);
+
+/* ===== CALCULADORAS: dados de referência (todos editáveis pelo usuário) ===== */
+const CREF={
+  date:'out/2026',
+  sinapiSrc:'IBGE/SINAPI, custo médio do m² com desoneração, outubro/2026',
+  matSrc:'Estimativa de mercado (média nacional, dez/2026), ajustada por estado pelo índice SINAPI/IBGE. Confira com fornecedores.'
+};
+/* custo médio do m² SINAPI (R$) por UF, out/2026 (IBGE). Brasil = 2.005,57 */
+const SINAPI_M2={BR:2005.57,RO:2196.18,AC:2338.39,AM:2004.68,RR:2191.40,PA:2039.71,AP:2032.98,TO:2088.94,MA:1977.30,PI:1879.63,CE:1890.17,RN:1893.33,PB:1929.76,PE:1799.75,AL:1844.58,SE:1778.93,BA:1883.69,MG:1866.71,ES:1813.22,RJ:2178.29,SP:2096.45,PR:2166.36,SC:2255.42,RS:1981.13,MS:1953.53,MT:2141.55,GO:2025.78,DF:2062.82};
+const UFNOME={AC:'Acre',AL:'Alagoas',AM:'Amazonas',AP:'Amapá',BA:'Bahia',CE:'Ceará',DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',MG:'Minas Gerais',MS:'Mato Grosso do Sul',MT:'Mato Grosso',PA:'Pará',PB:'Paraíba',PE:'Pernambuco',PI:'Piauí',PR:'Paraná',RJ:'Rio de Janeiro',RN:'Rio Grande do Norte',RO:'Rondônia',RR:'Roraima',RS:'Rio Grande do Sul',SC:'Santa Catarina',SE:'Sergipe',SP:'São Paulo',TO:'Tocantins'};
+/* CUB/m² sem desoneração (Sinduscon). Valores conferidos onde há mês; os demais são estimativas a partir do SINAPI */
+const CUB_REF={
+  SP:{m:'out/26',R1B:2199.84,R1N:2697.79,R1A:3265.97,R8N:2245.68},
+  MG:{m:'out/26',R1B:2556.11,R1N:3127.17,R1A:3895.27,R8N:2568.85},
+  DF:{m:'out/26',R1B:2482.29,R1N:2931.75,R1A:3595.57,R8N:2416.66},
+  BA:{m:'out/26',R1B:2341.62,R1N:2741.70,R1A:3366.05,R8N:2255.46},
+  PR:{m:'set/26',R1B:2681.59,R1N:3365.21,R1A:4109.51,R8N:2738.93},
+  PB:{m:'ago/26',R1B:1642.62,R1N:2037.27,R1A:2510.14}
+};
+const CUB_PAD={R1B:'R1-B (residência unifamiliar, padrão baixo)',R1N:'R1-N (residência unifamiliar, padrão normal)',R1A:'R1-A (residência unifamiliar, padrão alto)',R8N:'R8-N (prédio de 8 pavimentos, padrão normal)'};
+const CUB_RATIO={R1B:1.004,R1N:1.215,R1A:1.49,R8N:1};
+function cubOf(uf,p){
+  const o=(S.calc.cub||{})[uf+p];if(o)return {v:o,src:'valor informado por você'};
+  const r=CUB_REF[uf];if(r&&r[p])return {v:r[p],src:'Sinduscon-'+uf+', '+r.m};
+  if(r&&r.R1N&&!r[p]){return {v:r.R1N/CUB_RATIO.R1N*CUB_RATIO[p],src:'estimativa (proporção do R1-N de '+r.m+')',est:1}}
+  return {v:SINAPI_M2[uf]*1.216*CUB_RATIO[p],src:'estimativa a partir do SINAPI/IBGE out/26',est:1};
+}
+/* fator regional (custo do m² da UF / média Brasil) */
+const ufFactor=uf=>(SINAPI_M2[uf]||SINAPI_M2.BR)/SINAPI_M2.BR;
+
+/* materiais: chave: [nome, unidade de compra, preço médio nacional R$] */
+const MAT={
+  cimento:['Cimento CP-II 50 kg','saco',38],cal:['Cal hidratada CH-III 20 kg','saco',18],
+  areia:['Areia média lavada','m³',150],areiaf:['Areia fina','m³',155],brita:['Brita 1','m³',160],britag:['Brita graduada / bica corrida','m³',130],podepedra:['Pó de pedra','m³',120],
+  concusin:['Concreto usinado (bombeado) fck 25','m³',640],
+  argpronta:['Argamassa pronta para reboco 20 kg','saco',16],argcontra:['Argamassa pronta para contrapiso 50 kg','saco',28],autonivel:['Argamassa autonivelante 20 kg','saco',55],
+  aci:['Argamassa colante AC-I 20 kg','saco',18],acii:['Argamassa colante AC-II 20 kg','saco',28],aciii:['Argamassa colante AC-III 20 kg','saco',45],
+  rejc:['Rejunte cimentício 1 kg','kg',9],reja:['Rejunte acrílico 1 kg','kg',22],reje:['Rejunte epóxi 1 kg','kg',75],
+  piso:['Piso cerâmico','m²',45],porc:['Porcelanato','m²',85],revp:['Revestimento cerâmico de parede','m²',42],
+  nivel:['Kit nivelador (cunha + clipe)','un',0.6],espac:['Espaçador plástico (pacote 100)','pct',8],
+  tinta18:['Tinta acrílica 18 L','lata',320],tinta36:['Tinta acrílica 3,6 L','galão',90],selador:['Selador acrílico 18 L','lata',150],massac:['Massa corrida / acrílica 25 kg','barrica',95],lixa:['Lixa para parede','folha',2],fita:['Fita crepe 48 mm x 50 m','rolo',14],rolo:['Kit rolo + bandeja + pincel','kit',55],
+  textura:['Textura acrílica 25 kg','barrica',110],papel:['Papel de parede (0,53 x 10 m)','rolo',120],
+  inter:['Bloco intertravado (piso)','m²',55],meiofio:['Meio-fio / guia de contenção','m',28],
+  manta3:['Manta asfáltica 3 mm (rolo 1 x 10 m)','rolo',290],manta4:['Manta asfáltica 4 mm (rolo 1 x 10 m)','rolo',370],primer:['Primer asfáltico 18 L','lata',230],
+  mliqac:['Manta líquida acrílica 18 kg','balde',290],mliqas:['Manta líquida asfáltica / emulsão 18 kg','balde',210],polim:['Argamassa polimérica bicomponente 18 kg','caixa',110],pu:['Membrana de poliuretano 18 kg','kit',780],tela:['Tela de poliéster para impermeabilização','m²',4.5],mantapvc:['Manta de PVC / TPO','m²',95],crist:['Impermeabilizante cristalizante 18 kg','balde',260],
+  laminado:['Piso laminado','m²',70],assoalho:['Assoalho / tábua corrida de madeira','m²',230],taco:['Taco de madeira','m²',160],engen:['Piso de madeira engenheirado','m²',260],mantaac:['Manta acústica para piso','m²',6],colapu:['Cola PU para madeira 15 kg','balde',320],sarrafo:['Sarrafo de madeira 2,5 x 5 cm','m',4.5],rodape:['Rodapé','m',16],
+  vinilc:['Piso vinílico click','m²',115],vinilg:['Piso vinílico colado (régua/placa)','m²',72],vinilm:['Piso vinílico em manta','m²',85],colavin:['Cola acrílica para vinílico 4 kg','balde',95],
+  pvc:['Forro de PVC (régua 20 cm)','m²',30],metalon:['Metalon 20 x 20 (barra 6 m)','barra',45],rodaforro:['Rodaforro PVC (barra 6 m)','barra',18],paraf:['Parafusos / buchas (cento)','cento',22],
+  dryforro:['Placa de gesso acartonado 1,20 x 1,80','placa',55],f530:['Perfil F530 (barra 3 m)','barra',19],tabica:['Tabica / cantoneira (barra 3 m)','barra',16],pendural:['Pendural / regulador com arame','un',3.5],massadry:['Massa para drywall 15 kg','balde',75],fitadry:['Fita de papel para drywall 150 m','rolo',35],
+  plaq:['Placa de gesso 60 x 60 (plaquinha)','un',6],gessopo:['Gesso em pó 40 kg','saco',38],arameg:['Arame galvanizado nº 18','kg',30],sisal:['Sisal','kg',18],
+  placadw:['Placa de drywall ST 1,20 x 1,80','placa',55],montante:['Montante 48/70 mm (barra 3 m)','barra',24],guia:['Guia 48/70 mm (barra 3 m)','barra',20],la:['Lã de vidro/rocha (isolamento)','m²',18],
+  telhacer:['Telha cerâmica','un',2.9],telhacon:['Telha de concreto','un',4.3],telhafib:['Telha de fibrocimento 2,44 x 1,10 x 6 mm','un',90],telhamet:['Telha metálica trapezoidal','m²',75],telhasand:['Telha sanduíche (termoacústica)','m²',165],shingle:['Telha shingle (pacote ~3 m²)','pct',230],cumeeira:['Cumeeira','un',5],mantasub:['Manta de subcobertura','m²',7],fixtelha:['Parafuso/gancho de fixação de telha','un',1.8],
+  caibro:['Caibro 5 x 6 cm','m',12],ripa:['Ripa 1,5 x 5 cm','m',3.6],terca:['Terça 6 x 12 cm','m',30],viga616:['Viga de madeira 6 x 16 cm','m',42],prego:['Prego','kg',20],
+  perfil:['Aço em perfis (U, Ue, W, tubos)','kg',12],fundo:['Fundo anticorrosivo 3,6 L','galão',110],esmalte:['Tinta esmalte sintético 3,6 L','galão',120],autobroc:['Parafuso autobrocante (cento)','cento',35],chumb:['Chumbador / parabolt','un',12],chapax:['Chapa xadrez 4,75 mm','kg',13],
+  aco:['Aço CA-50 / CA-60 (vergalhão)','kg',9.5],arame:['Arame recozido nº 18','kg',22],telaq92:['Tela soldada Q-92 (painel 2 x 3 m)','painel',130],
+  tabua:['Tábua de pinus 30 cm (forma)','m',14],compens:['Compensado resinado 12 mm 1,10 x 2,20','chapa',120],pontalete:['Pontalete / escora de eucalipto','un',18],
+  vigota:['Vigota treliçada','m',19],eps:['Bloco de EPS para laje (1,00 m)','un',9],lajota:['Lajota cerâmica para laje','un',2.6],
+  emuls:['Emulsão asfáltica (impermeabilização de baldrame) 18 L','lata',190],lona:['Lona plástica preta','m²',2.5],
+  cx310:['Caixa d’água 310 L','un',280],cx500:['Caixa d’água 500 L','un',360],cx750:['Caixa d’água 750 L','un',480],cx1000:['Caixa d’água 1.000 L','un',560],cx1500:['Caixa d’água 1.500 L','un',950],cx2000:['Caixa d’água 2.000 L','un',1250],cx3000:['Caixa d’água 3.000 L','un',1950],cx5000:['Caixa d’água 5.000 L','un',3300],cx10000:['Caixa d’água 10.000 L','un',6900],kitcx:['Kit instalação de caixa (boia, flanges, registro)','kit',120],
+  cobre:['Tubulação de cobre par 1/4" + 3/8"','m',62],isol:['Isolamento térmico (esponjoso)','m',6],cabopp:['Cabo PP 3 x 2,5 mm²','m',9],dreno:['Mangueira de dreno','m',3.5],suporte:['Suporte para condensadora','un',85],disj:['Disjuntor','un',32],fitapvc:['Fita PVC para acabamento','rolo',12],
+  eletrod:['Eletroduto corrugado 25 mm','m',2.3],fio15:['Cabo flexível 1,5 mm²','m',2.2],fio25:['Cabo flexível 2,5 mm²','m',3.1],fio4:['Cabo flexível 4 mm²','m',4.8],fio6:['Cabo flexível 6 mm²','m',7.2],fio10:['Cabo flexível 10 mm²','m',12],cx42:['Caixa de luz 4 x 2','un',2.5],cx44:['Caixa octogonal / 4 x 4','un',4.5],tomada:['Tomada 10/20 A com placa','un',16],interr:['Interruptor com placa','un',14],quadro:['Quadro de distribuição','un',140],lampada:['Luminária / lâmpada LED','un',25],
+  pvc25:['Tubo PVC soldável 25 mm (6 m)','barra',32],pvc32:['Tubo PVC soldável 32 mm (6 m)','barra',55],esg100:['Tubo esgoto 100 mm (6 m)','barra',95],esg50:['Tubo esgoto 50 mm (6 m)','barra',52],esg40:['Tubo esgoto 40 mm (6 m)','barra',36],conex:['Conexões (joelhos, tês, luvas)','un',4.5],registro:['Registro (gaveta/pressão) com acabamento','un',95],cxsif:['Caixa sifonada 150 mm','un',45],cxgord:['Caixa de gordura','un',140],cpvc:['Tubo CPVC água quente 22 mm (3 m)','barra',48],cola:['Adesivo plástico para PVC 175 g','un',22],veda:['Fita veda-rosca','rolo',6],
+  barra80:['Barra de apoio 80 cm (inox)','un',190],barra70:['Barra de apoio 70 cm (inox)','un',170],bancopcd:['Banco articulado para banho','un',480],baciapcd:['Bacia sanitária para PCD (com assento)','un',750],lavpcd:['Lavatório suspenso (sem coluna)','un',220],torn:['Torneira de alavanca / sensor','un',160],alarme:['Alarme de emergência (sanitário)','un',180],espelho:['Espelho','m²',260],
+  tuboinox:['Tubo inox 304 Ø 1 1/2"','m',150],tuboaco:['Tubo de aço carbono Ø 1 1/2" (galvanizado)','m',48],tuboal:['Tubo de alumínio Ø 1 1/2"','m',60],suportecor:['Suporte de corrimão','un',25],vidro:['Vidro temperado/laminado 10 mm','m²',460],
+  granito:['Granito (bancada, soleira, peitoril)','m²',380],silicone:['Silicone / selante','tubo',25],
+  cacamba:['Caçamba / viagem de caminhão (bota-fora)','un',450],
+  epi:['EPI (kit por trabalhador)','kit',120]
+};
+const matName=k=>MAT[k]?MAT[k][0]:k;
+/* preço do material: valor próprio do usuário, senão média nacional x fator da UF */
+function matPrice(k,uf){
+  const own=(S.calc.prices||{})[k];if(own!=null)return own;
+  const m=MAT[k];return m?Math.round(m[2]*ufFactor(uf||S.calc.uf)*100)/100:0;
+}
+
+/* aço: kg por metro = 0,006165 x d² (d em mm) */
+const BITOLAS=[['CA-60 4,2 mm',4.2],['CA-60 5,0 mm',5],['CA-60 6,0 mm',6],['CA-50 6,3 mm (1/4")',6.3],['CA-50 8,0 mm (5/16")',8],['CA-50 10 mm (3/8")',10],['CA-50 12,5 mm (1/2")',12.5],['CA-50 16 mm (5/8")',16],['CA-50 20 mm (3/4")',20],['CA-50 25 mm (1")',25],['CA-50 32 mm (1 1/4")',32]];
+const kgm=d=>0.006165*d*d;
+
+/* serviço pronto (material + mão de obra), média nacional dez/2026 */
+const SERV_PRONTO=[
+  ['Demolição de alvenaria','m²',45],['Caçamba de entulho (4–5 m³)','un',450],['Alvenaria de bloco cerâmico','m²',115],['Chapisco','m²',14],['Reboco / massa única','m²',58],['Revestimento de gesso liso','m²',38],
+  ['Contrapiso 4 cm','m²',62],['Piso cerâmico assentado','m²',125],['Porcelanato assentado','m²',175],['Revestimento de parede (azulejo)','m²',130],['Piso laminado instalado','m²',110],['Piso vinílico instalado','m²',150],
+  ['Pintura acrílica (massa + 2 demãos)','m²',38],['Pintura externa (textura)','m²',48],['Forro de PVC instalado','m²',85],['Forro de gesso acartonado','m²',115],['Parede de drywall','m²',160],
+  ['Telhado cerâmico completo (estrutura + telha)','m²',240],['Troca de telhas (só cobertura)','m²',95],['Impermeabilização com manta asfáltica','m²',125],['Impermeabilização com manta líquida','m²',75],
+  ['Laje pré-moldada (pronta)','m²',185],['Concreto estrutural (forma + aço + concreto)','m³',2100],['Ponto elétrico (tomada/luz)','un',190],['Ponto hidráulico (água/esgoto)','un',260],
+  ['Instalação de ar-condicionado split 9 a 12 mil BTU','un',850],['Instalação de ar-condicionado split 18 a 24 mil BTU','un',1150],['Porta interna completa instalada','un',950],['Janela de alumínio instalada','m²',750],
+  ['Banheiro completo (reforma)','un',16000],['Cozinha (reforma com bancada)','un',22000],['Muro de bloco com reboco (2 m de altura)','m',650],['Calçada de concreto','m²',115],['Piso intertravado instalado','m²',115],
+  ['Rampa de acessibilidade em concreto','m²',320],['Guarda-corpo de aço/inox','m',650],['Sistema de energia solar (residencial)','kWp',4200]
+];
+/* diária média nacional dez/2026 (R$) — estimativa de mercado */
+const DIARIA=[['Pedreiro',230],['Servente / ajudante',145],['Mestre de obras',330],['Carpinteiro',240],['Armador',230],['Eletricista',260],['Encanador / bombeiro hidráulico',250],['Pintor',220],['Azulejista / ladrilheiro',250],['Gesseiro / drywall',240],['Serralheiro',250],['Soldador',270],['Marceneiro',260],['Vidraceiro',240],['Impermeabilizador',240],['Telhadista',240],['Técnico em refrigeração',280],['Operador de máquinas',260]];
+/* salário-base mensal de referência (pisos médios de convenções coletivas 2026, estimativa) */
+const SALBASE={'Pedreiro':2900,'Servente / ajudante':2100,'Mestre de obras':4600,'Carpinteiro':2950,'Armador':2900,'Eletricista':3100,'Encanador / bombeiro hidráulico':3000,'Pintor':2850,'Azulejista / ladrilheiro':2950,'Gesseiro / drywall':2950,'Serralheiro':3000,'Soldador':3300,'Marceneiro':3100,'Vidraceiro':2900,'Impermeabilizador':2900,'Telhadista':2900,'Técnico em refrigeração':3400,'Operador de máquinas':3300};
+
+/* ===== CALCULADORAS DE MATERIAIS POR SERVIÇO ===== */
+const LENU={m:1,cm:.01,mm:.001},AREAU={'m²':1,'cm²':1e-4,'ha':10000},VOLU={'m³':1,'L':.001};
+const ceil=x=>Math.ceil(x-1e-9);
+const F={
+  len:(k,l,d,u='m')=>({k,l,t:'len',d,u}),area:(k,l,d)=>({k,l,t:'area',d,u:'m²'}),vol:(k,l,d)=>({k,l,t:'vol',d,u:'m³'}),
+  n:(k,l,d,u='')=>({k,l,t:'n',d,u}),sel:(k,l,o,d)=>({k,l,t:'sel',o,d:d==null?o[0][0]:d}),chk:(k,l,d)=>({k,l,t:'chk',d:!!d}),
+  note:(l)=>({t:'note',l})
+};
+/* argamassa por traço em volume cimento:cal:areia */
+function argam(V,c,cal,a){const ar=V*1.05;return [{k:'cimento',q:ar*c/a*1420/50},...(cal?[{k:'cal',q:ar*cal/a*600/20}]:[]),{k:'areia',q:ar}]}
+const TRACOS=[['1:0:3','1:3 (cimento e areia: chapisco, contrapiso forte)'],['1:0:4','1:4 (contrapiso, assentamento de piso)'],['1:0:5','1:5 (contrapiso comum)'],['1:2:8','1:2:8 (assentamento e reboco com cal)'],['1:2:9','1:2:9 (reboco interno)'],['1:1:6','1:1:6 (assentamento estrutural / reboco externo)'],['1:0.5:4.5','1:0,5:4,5 (alvenaria estrutural)']];
+const tr=s=>s.split(':').map(Number);
+/* concreto: traço em massa por fck (referência; dosagem experimental recomendada) */
+const FCK={10:[3.5,4.5,.80],15:[2.8,3.6,.65],20:[2.3,3.0,.58],25:[2.0,2.7,.52],30:[1.6,2.4,.46],35:[1.4,2.2,.42]};
+function concMix(fck){const [a,p,x]=FCK[fck];const C=1000/(1/3.1+a/2.63+p/2.7+x);return {a,p,x,C,ar:a*C/1500,br:p*C/1450,ag:x*C}}
+function concreto(V,fck,us){
+  fck=+fck||25;if(us)return [{k:'concusin',q:V,n:`Concreto usinado fck ${fck} MPa`,pm:1+(fck-25)*.02}];
+  const m=concMix(fck);return [{k:'cimento',q:V*m.C/50},{k:'areia',q:V*m.ar},{k:'brita',q:V*m.br}];
+}
+const FCKOPT=[['20','C20 (20 MPa)'],['25','C25 (25 MPa)'],['30','C30 (30 MPa)'],['15','C15 (15 MPa, não estrutural)'],['35','C35 (35 MPa)'],['10','C10 (magro / lastro)']];
+const BIT=[['5','5,0 mm'],['6.3','6,3 mm'],['8','8,0 mm'],['10','10 mm'],['12.5','12,5 mm'],['16','16 mm'],['20','20 mm'],['25','25 mm']];
+/* aço: lista [[bitola mm, metros]] já com perdas aplicadas */
+function aco(list,L){
+  const by={};list.forEach(([d,m])=>{if(m>0)by[d]=(by[d]||0)+m*L});
+  const out=[];let kg=0;
+  Object.keys(by).sort((a,b)=>a-b).forEach(d=>{const k=by[d]*kgm(+d);kg+=k;out.push({k:'aco',q:k,nl:1,n:`Aço Ø ${String(d).replace('.',',')} mm — ${fmt(by[d],1)} m (${ceil(by[d]/12)} barras de 12 m)`})});
+  if(kg)out.push({k:'arame',q:kg*.02,nl:1});return out;
+}
+const estribo=(b,h)=>2*(b+h)-.1; /* comprimento de um estribo (m), cobrimento 2,5 cm + ganchos */
+function forma(m2,L){return [{k:'tabua',q:m2/.3*L,nl:1,n:`Tábua de pinus 30 cm para forma (${fmt(m2,1)} m² de forma)`},{k:'prego',q:m2*.2*L,nl:1}]}
+/* tinta em latas de 18 L + galões de 3,6 L */
+function latas(Lt,k18,k36){const n18=Math.floor(Lt/18),r=Lt-n18*18,n36=ceil(r/3.6);return n36>=4?[{k:k18,q:n18+1,nl:1}]:[...(n18?[{k:k18,q:n18,nl:1}]:[]),...(n36?[{k:k36,q:n36,nl:1}]:[])]}
+const BLOCOS={
+  b6:['Tijolo cerâmico 6 furos 9x14x19 (em pé, parede 9 cm)',19,14,9,'Tijolo 6 furos 9x14x19',.9],
+  b6d:['Tijolo cerâmico 6 furos deitado (parede 14 cm)',19,9,14,'Tijolo 6 furos 9x14x19',.9],
+  b8:['Bloco cerâmico 8 furos 9x19x19',19,19,9,'Bloco cerâmico 9x19x19',1.1],
+  b929:['Bloco cerâmico 9x19x29',29,19,9,'Bloco cerâmico 9x19x29',1.45],
+  b1429:['Bloco cerâmico 14x19x29',29,19,14,'Bloco cerâmico 14x19x29',1.9],
+  c939:['Bloco de concreto 9x19x39',39,19,9,'Bloco de concreto 9x19x39',3.4],
+  c1439:['Bloco de concreto 14x19x39',39,19,14,'Bloco de concreto 14x19x39',4.2],
+  c1939:['Bloco de concreto 19x19x39',39,19,19,'Bloco de concreto 19x19x39',5.6],
+  mac:['Tijolo maciço 5x10x20 (meia vez, parede 10 cm)',20,5,10,'Tijolo maciço 5x10x20',.95],
+  mac1:['Tijolo maciço 5x10x20 (uma vez, parede 20 cm)',10,5,20,'Tijolo maciço 5x10x20',.95],
+  eco:['Tijolo ecológico solo-cimento 12,5x25x6,25',25,6.25,12.5,'Tijolo ecológico',1.9],
+  cel:['Bloco de concreto celular 60x30x10',60,30,10,'Bloco de concreto celular 60x30x10',14]
+};
+function alvenaria(A,bk,j,traco,L){
+  const [nm,c,h,w,nn,p]=BLOCOS[bk];const cel=bk==='cel',eco=bk==='eco';const jj=cel?.3:eco?.1:j;
+  const pm2=1/((c+jj)*(h+jj)/1e4);
+  const items=[{n:nn,u:'un',p:+(p*ufFactor(S.calc.uf)).toFixed(2),q:A*pm2,pk:'bl_'+bk}];
+  if(cel)items.push({k:'aci',q:A*4/20,n:'Argamassa colante para bloco celular 20 kg'});
+  else if(eco)items.push({k:'aci',q:A*1.2/20,n:'Cola / argamassa para tijolo ecológico 20 kg'});
+  else{const vm=A*(1-c*h/((c+jj)*(h+jj)))*w/100*1.15;items.push(...argam(vm,...tr(traco)))}
+  return {items,pm2,vm:0};
+}
+const BLOCOPT=Object.entries(BLOCOS).map(([k,v])=>[k,v[0]]);
+
+/* ---------- catálogo de calculadoras ---------- */
+const CALCS=[
+ /* ===== revestimentos e acabamentos ===== */
+ {id:'tinta',g:'Pintura e acabamentos',n:'Tinta (paredes e teto)',ic:'🎨',loss:10,f:[F.area('pa','Área de paredes',40),F.area('te','Área de teto',0),F.area('va','Descontar portas e janelas',0),F.n('dm','Demãos',2),F.n('rd','Rendimento por demão',11,'m²/L'),F.chk('sel','Incluir selador (1 demão)',1),F.chk('mas','Incluir massa corrida/acrílica (2 demãos)',0)],
+  c(v,L){const A=Math.max(0,v.pa+v.te-v.va),Lt=A*v.dm/v.rd*L;const it=[...latas(Lt,'tinta18','tinta36')];
+   if(v.sel)it.push({k:'selador',q:A/8*L/18,nl:1});
+   if(v.mas)it.push({k:'massac',q:A*2*.45/25});
+   it.push({k:'lixa',q:A/6},{k:'fita',q:A/40},{k:'rolo',q:1,nl:1});
+   return {items:it,info:[['Área a pintar',fmt(A)+' m²'],['Tinta necessária',fmt(Lt,1)+' L']],notes:['Rendimento real varia com a cor, a superfície e a marca: veja a embalagem. Paredes novas pedem selador; cores fortes podem pedir 3 demãos.']}}},
+ {id:'piso',g:'Pisos e revestimentos',n:'Piso e porcelanato (chão e parede)',ic:'🔲',loss:10,f:[F.sel('loc','Onde',[['piso','Piso (chão)'],['parede','Parede (revestimento)']]),F.sel('mat','Material',[['piso','Cerâmica'],['porc','Porcelanato']]),F.area('A','Área',20),F.len('c','Comprimento da peça',60,'cm'),F.len('l','Largura da peça',60,'cm'),F.n('cx','m² por caixa',1.44,'m²'),F.n('jt','Junta',2,'mm'),F.n('es','Espessura da peça',9,'mm'),F.sel('pag','Paginação',[['reta','Reta'],['diag','Diagonal / espinha de peixe (use perda 15%)']]),F.len('rp','Rodapé (comprimento)',0),F.sel('arg','Argamassa',[['auto','Automática pelo tamanho e local'],['aci','AC-I (interno)'],['acii','AC-II (externo, fachada)'],['aciii','AC-III (porcelanato, peças grandes)']])],
+  c(v,L){const pc=v.c*v.l,npc=v.A/pc,big=Math.max(v.c,v.l)>=.6,dupla=big||v.mat==='porc';
+   const arg=v.arg!=='auto'?v.arg:(v.mat==='porc'||big?'aciii':v.loc==='parede'?'acii':'aci');
+   const kgArg=v.A*(dupla?8:5),rej=v.A*((v.c*1000+v.l*1000)/(v.c*1000*v.l*1000))*v.es*v.jt*1.58;
+   const m2=v.A*L,cx=ceil(m2/(v.cx||1));
+   const key=v.loc==='parede'&&v.mat==='piso'?'revp':v.mat;
+   const it=[{k:key,q:cx*(v.cx||1),nl:1,n:`${matName(key)} ${fmt(v.c*100,0)}x${fmt(v.l*100,0)} cm — ${cx} caixas`},{k:arg,q:kgArg/20},{k:'rejc',q:rej}];
+   if(big)it.push({k:'nivel',q:npc*3});else it.push({k:'espac',q:npc*4/100});
+   if(v.rp)it.push({k:'rodape',q:v.rp});
+   return {items:it,info:[['Peças',fmt(ceil(npc*L),0)+' un'],['Assentamento',dupla?'dupla colagem (peça e base)':'colagem simples'],['Consumo de rejunte',fmt(rej/v.A,3)+' kg/m²']],notes:['Peças a partir de 60 cm ou porcelanato pedem dupla colagem e argamassa AC-III. Compre tudo do mesmo lote (tonalidade).']}}},
+ {id:'rejunte',g:'Pisos e revestimentos',n:'Rejunte',ic:'➕',loss:10,f:[F.area('A','Área',20),F.len('c','Comprimento da peça',60,'cm'),F.len('l','Largura da peça',60,'cm'),F.n('es','Espessura da peça',9,'mm'),F.n('jt','Largura da junta',2,'mm'),F.sel('tp','Tipo',[['rejc','Cimentício'],['reja','Acrílico'],['reje','Epóxi']])],
+  c(v,L){const C=v.c*1000,Lg=v.l*1000,d=v.tp==='reje'?1.7:v.tp==='reja'?1.7:1.58,kgm2=(C+Lg)/(C*Lg)*v.es*v.jt*d;
+   return {items:[{k:v.tp,q:kgm2*v.A}],info:[['Consumo',fmt(kgm2,3)+' kg/m²']],notes:['Fórmula: kg/m² = (C+L)/(C×L) × espessura × junta × densidade (medidas em mm).']}}},
+ {id:'inter',g:'Pisos e revestimentos',n:'Piso intertravado',ic:'🧱',loss:5,f:[F.area('A','Área',50),F.sel('bl','Bloco',[['50','Retangular 20x10 cm (50 peças/m²)'],['40','16 faces 22,5x11,25 cm (≈40 peças/m²)'],['18.5','Sextavado 25 cm (≈18,5 peças/m²)'],['25','Raquete / ossinho (≈25 peças/m²)']]),F.len('ab','Camada de areia de assentamento',5,'cm'),F.len('bb','Base de brita graduada (0 = sem)',10,'cm'),F.len('ct','Contenção lateral / meio-fio',20)],
+  c(v,L){return {items:[{k:'inter',q:v.A,n:`Bloco intertravado (${fmt(v.A*v.bl*L,0)} peças)`},{k:'areia',q:v.A*v.ab*1.25,n:'Areia média (assentamento)'},{k:'areiaf',q:v.A*.005,n:'Areia fina / pó de pedra (rejuntamento)'},...(v.bb?[{k:'britag',q:v.A*v.bb*1.3}]:[]),...(v.ct?[{k:'meiofio',q:v.ct}]:[])],info:[['Peças',fmt(v.A*v.bl*L,0)]],notes:['Para tráfego de veículos use blocos de 8 cm (35 MPa) e base de brita bem compactada. Areia de assentamento considerada 25% de empolamento.']}}},
+ {id:'imper',g:'Impermeabilização',n:'Impermeabilização (mantas e membranas)',ic:'💧',loss:10,f:[F.area('A','Área de piso / laje',30),F.len('pe','Perímetro (para subir no rodapé)',22),F.len('rs','Altura de subida no rodapé',30,'cm'),F.sel('tp','Sistema',[['m3','Manta asfáltica 3 mm (lajes sem trânsito, áreas frias)'],['m4','Manta asfáltica 4 mm (lajes, terraços, piscinas)'],['mlac','Manta líquida acrílica (lajes expostas, telhados)'],['mlas','Manta líquida asfáltica / emulsão (baldrames, floreiras)'],['pol','Argamassa polimérica (banheiros, caixas d’água, subsolos)'],['pu','Membrana de poliuretano (alto desempenho)'],['pvc','Manta de PVC / TPO (coberturas planas)'],['cri','Cristalizante (concreto com umidade, reservatórios)']]),F.n('cs','Consumo personalizado (0 = padrão)',0,'kg/m²'),F.chk('pm','Proteção mecânica (argamassa 1:4, 3 cm)',1)],
+  c(v,L){const At=v.A+v.pe*v.rs,it=[];let info=[];
+   const cons=(d)=>v.cs||d;
+   if(v.tp==='m3'||v.tp==='m4'){it.push({k:v.tp==='m3'?'manta3':'manta4',q:At/9},{k:'primer',q:At*.35/18},{k:'gas',n:'Gás GLP para maçarico 13 kg (recarga)',u:'un',p:130,q:At/80})}
+   else if(v.tp==='mlac'){it.push({k:'mliqac',q:At*cons(1.4)/18},{k:'tela',q:At*1.1})}
+   else if(v.tp==='mlas'){it.push({k:'mliqas',q:At*cons(2)/18})}
+   else if(v.tp==='pol'){it.push({k:'polim',q:At*cons(3)/18},{k:'tela',q:v.pe*.3*1.1,n:'Tela de poliéster (reforço em cantos e ralos)'})}
+   else if(v.tp==='pu'){it.push({k:'pu',q:At*cons(1.5)/18})}
+   else if(v.tp==='pvc'){it.push({k:'mantapvc',q:At*1.1})}
+   else if(v.tp==='cri'){it.push({k:'crist',q:At*cons(1.2)/18})}
+   if(v.pm&&!['cri','pol'].includes(v.tp))it.push(...argam(v.A*.03,1,0,4));
+   info=[['Área total impermeabilizada',fmt(At)+' m² (piso + rodapé)']];
+   return {items:it,info,notes:['Mantas asfálticas: sobreposição de 10 cm (rolo de 10 m² cobre ≈9 m²). Faça teste de estanqueidade (lâmina d’água por 72 h) antes da proteção mecânica. Siga a NBR 9575 e o fabricante.']}}},
+ {id:'madeira',g:'Pisos e revestimentos',n:'Piso de madeira e laminado',ic:'🪵',loss:10,f:[F.area('A','Área',25),F.sel('tp','Tipo',[['laminado','Laminado (click flutuante)'],['engen','Engenheirado (colado)'],['assoalho','Assoalho / tábua corrida (pregado)'],['taco','Taco (colado)']]),F.n('cx','m² por caixa (laminado/engenheirado)',2.2,'m²'),F.len('rp','Rodapé',18)],
+  c(v,L){const it=[];const m2=v.A*L;
+   if(v.tp==='laminado'||v.tp==='engen'){const c=ceil(m2/v.cx);it.push({k:v.tp,q:c*v.cx,nl:1,n:matName(v.tp)+` — ${c} caixas`})}else it.push({k:v.tp,q:v.A});
+   if(v.tp==='laminado')it.push({k:'mantaac',q:v.A*1.1,nl:1});
+   if(v.tp==='engen'||v.tp==='taco')it.push({k:'colapu',q:v.A*1.0/15});
+   if(v.tp==='assoalho')it.push({k:'sarrafo',q:v.A/.4},{k:'prego',q:v.A*.15},{n:'Verniz / acabamento para madeira 3,6 L',u:'galão',p:190,q:v.A*.12*3/3.6});
+   if(v.rp)it.push({k:'rodape',q:v.rp});
+   return {items:it,info:[],notes:['Deixe 1 cm de folga junto às paredes (dilatação). Contrapiso seco e nivelado (até 2 mm em 2 m).']}}},
+ {id:'vinil',g:'Pisos e revestimentos',n:'Piso vinílico',ic:'▭',loss:8,f:[F.area('A','Área',25),F.sel('tp','Tipo',[['vinilc','Régua click (flutuante)'],['vinilg','Régua/placa colada'],['vinilm','Manta em rolo (2 m de largura)']]),F.chk('an','Regularizar com autonivelante 2 mm',0),F.len('rp','Rodapé',18)],
+  c(v,L){const it=[{k:v.tp,q:v.A}];if(v.tp==='vinilc')it.push({k:'mantaac',q:v.A*1.1,nl:1});else it.push({k:'colavin',q:v.A*.35/4});
+   if(v.an)it.push({k:'autonivel',q:v.A*2*1.8/20});if(v.rp)it.push({k:'rodape',q:v.rp});
+   return {items:it,info:[],notes:['O vinílico copia qualquer defeito da base: regularize o contrapiso antes.']}}},
+ {id:'forro',g:'Forros e divisórias',n:'Forro de PVC ou gesso',ic:'⬜',loss:10,f:[F.area('A','Área do forro',20),F.len('pe','Perímetro do ambiente',18),F.sel('tp','Tipo',[['pvc','PVC (régua)'],['dry','Gesso acartonado (drywall)'],['plaq','Gesso em placas 60x60 (plaquinha)']]),F.len('lr','Largura da régua de PVC',20,'cm'),F.len('cr','Comprimento da régua de PVC',6)],
+  c(v,L){const it=[];
+   if(v.tp==='pvc'){const nr=ceil(v.A*L/(v.lr*v.cr));it.push({k:'pvc',q:nr*v.lr*v.cr,nl:1,n:`Forro de PVC — ${nr} réguas de ${fmt(v.lr*100,0)} cm x ${fmt(v.cr,1)} m`},{k:'metalon',q:v.A/.5/6},{k:'rodaforro',q:v.pe/6},{k:'paraf',q:v.A*12/100})}
+   else if(v.tp==='dry'){it.push({k:'dryforro',q:v.A/2.16},{k:'f530',q:v.A/.6/3},{k:'pendural',q:v.A/1.2},{k:'tabica',q:v.pe/3},{k:'paraf',q:v.A*16/100},{k:'massadry',q:v.A*.35/15},{k:'fitadry',q:v.A*1.5/150})}
+   else{it.push({k:'plaq',q:v.A*2.78},{k:'gessopo',q:v.A*1.5/40},{k:'arameg',q:v.A*.08},{k:'sisal',q:v.A*.1})}
+   return {items:it,info:[['Área',fmt(v.A)+' m²']],notes:['Estrutura do PVC a cada 50 cm; do drywall (F530) a cada 60 cm com pendurais a cada 1,2 m².']}}},
+ {id:'drywall',g:'Forros e divisórias',n:'Parede de drywall',ic:'▥',loss:10,f:[F.len('c','Comprimento da parede',5),F.len('h','Altura (pé-direito)',2.7),F.area('va','Descontar vãos',1.68),F.n('fc','Camadas de placa por face',1),F.chk('la','Isolamento com lã mineral',1)],
+  c(v,L){const A=Math.max(0,v.c*v.h-v.va),Af=A*2*v.fc,nm=ceil(v.c/.6)+1;
+   return {items:[{k:'placadw',q:Af/2.16},{k:'montante',q:nm*v.h/3},{k:'guia',q:2*v.c/3},{k:'paraf',q:Af*25/100},{k:'fitadry',q:Af*1.5/150},{k:'massadry',q:Af*.4/15},...(v.la?[{k:'la',q:A}]:[])],info:[['Área de parede',fmt(A)+' m²'],['Montantes',nm+' un (a cada 60 cm)']],notes:['Em áreas molhadas use placa RU (verde); para fogo, placa RF (rosa).']}}},
+ {id:'acab',g:'Pintura e acabamentos',n:'Acabamentos em geral',ic:'✨',loss:10,f:[F.sel('tp','Acabamento',[['rodape','Rodapé (m)'],['soleira','Soleira / peitoril de granito (m)'],['bancada','Bancada de granito (m²)'],['papel','Papel de parede (m² de parede)'],['textura','Textura / grafiato (m²)'],['massa','Massa corrida (m²)'],['silicone','Silicone / rejunte de box e pia (m)'],['espelho','Espelho (m²)']]),F.n('q','Quantidade (m ou m²)',10),F.len('lg','Largura (soleira/peitoril)',15,'cm')],
+  c(v,L){const q=v.q,M={rodape:[{k:'rodape',q}],soleira:[{k:'granito',q:q*v.lg,n:`Granito para soleira/peitoril (${fmt(q,1)} m x ${fmt(v.lg*100,0)} cm)`}],bancada:[{k:'granito',q}],papel:[{k:'papel',q:q/(.53*10*.88)}],textura:[{k:'textura',q:q*2/25}],massa:[{k:'massac',q:q*2*.45/25},{k:'lixa',q:q/6}],silicone:[{k:'silicone',q:q/6}],espelho:[{k:'espelho',q}]};
+   return {items:M[v.tp],info:[],notes:v.tp==='papel'?['Rolo de 0,53 x 10 m, com 12% de perda para casar a estampa.']:[]}}},
+ /* ===== alvenaria e argamassas ===== */
+ {id:'parede',g:'Alvenaria e argamassas',n:'Parede de alvenaria (blocos e tijolos)',ic:'🧱',loss:5,f:[F.len('c','Comprimento total das paredes',10),F.len('h','Altura',2.8),F.area('va','Descontar portas e janelas',3),F.sel('bk','Bloco / tijolo',BLOCOPT,'b929'),F.len('j','Junta de argamassa',1,'cm'),F.sel('tr','Traço da argamassa',TRACOS,'1:2:8')],
+  c(v,L){const A=Math.max(0,v.c*v.h-v.va),r=alvenaria(A,v.bk,v.j*100,v.tr,L);
+   return {items:r.items,info:[['Área de parede',fmt(A)+' m²'],['Blocos por m²',fmt(r.pm2,1)]],notes:['Inclua vergas e contravergas em portas e janelas (passando 30 cm de cada lado). Em alvenaria estrutural siga o projeto.']}}},
+ {id:'chapisco',g:'Alvenaria e argamassas',n:'Chapisco',ic:'🌧',loss:10,f:[F.area('A','Área',50),F.len('e','Espessura',.5,'cm'),F.sel('tp','Tipo',[['conv','Convencional 1:3'],['rol','Rolado (com resina)'],['col','Industrializado colante (desempenadeira)']])],
+  c(v,L){const it=v.tp==='conv'?argam(v.A*v.e,1,0,3):v.tp==='rol'?[...argam(v.A*.003,1,0,3),{n:'Resina / aditivo para chapisco rolado 18 L',u:'balde',p:150,q:v.A*.15/18}]:[{k:'aci',q:v.A*4/20,n:'Chapisco industrializado 20 kg'}];
+   return {items:it,info:[['Volume',fmt(v.A*v.e,3)+' m³']],notes:['Molhe a base antes. Aguarde 3 dias para o emboço.']}}},
+ {id:'reboco',g:'Alvenaria e argamassas',n:'Emboço, reboco e massa única',ic:'🧽',loss:10,f:[F.area('A','Área',50),F.sel('tp','Tipo',[['emb','Emboço / massa grossa'],['unica','Massa única (interno)'],['ext','Massa única externa'],['fino','Reboco fino (acabamento)'],['ind','Argamassa industrializada (saco)']]),F.len('e','Espessura',2,'cm'),F.sel('tr','Traço',TRACOS,'1:2:8')],
+  c(v,L){const V=v.A*v.e;const it=v.tp==='ind'?[{k:'argpronta',q:v.A*v.e*100*17/20}]:v.tp==='fino'?argam(V,...tr(v.tr)).map(x=>x.k==='areia'?{...x,k:'areiaf'}:x):argam(V,...tr(v.tr));
+   return {items:it,info:[['Volume de argamassa',fmt(V,3)+' m³']],notes:['Espessuras usuais (NBR 13749): interno 5 a 20 mm, externo 20 a 30 mm, teto até 20 mm.']}}},
+ {id:'gesso',g:'Alvenaria e argamassas',n:'Emboço / revestimento de gesso',ic:'🤍',loss:12,f:[F.area('A','Área',50),F.n('e','Espessura média',5,'mm'),F.sel('tp','Acabamento',[['liso','Gesso liso desempenado'],['proj','Gesso projetado']])],
+  c(v,L){const kg=v.A*v.e*(v.tp==='proj'?1.05:1.0);return {items:[{k:'gessopo',q:kg/40}],info:[['Gesso',fmt(kg*L,0)+' kg']],notes:['Somente em áreas secas. Consumo ≈1 kg/m² por mm de espessura.']}}},
+ {id:'argam',g:'Alvenaria e argamassas',n:'Argamassa e cimento (por traço)',ic:'🪣',loss:10,f:[F.vol('V','Volume de argamassa',1),F.sel('tr','Traço (cimento:cal:areia, em volume)',TRACOS,'1:2:8')],
+  c(v,L){const [c,cal,a]=tr(v.tr),it=argam(v.V,c,cal,a);const ci=it[0].q;
+   return {items:it,info:[['Cimento',fmt(ci*50*L,0)+' kg'],['Latas de 18 L de areia por saco',fmt(a/c*0.0352/.018,1)]],notes:['Rendimento: 1 saco de cimento (≈35 L) + cal + areia na proporção. Areia considerada úmida (inchamento).']}}},
+ {id:'contrapiso',g:'Alvenaria e argamassas',n:'Contrapiso',ic:'⬛',loss:10,f:[F.area('A','Área',30),F.len('e','Espessura',4,'cm'),F.sel('tp','Tipo',[['1:0:3','Argamassa 1:3 (cimento e areia)'],['1:0:4','Argamassa 1:4'],['1:0:5','Argamassa 1:5'],['pronta','Argamassa pronta para contrapiso'],['auto','Autonivelante (até 1 cm)']])],
+  c(v,L){const V=v.A*v.e;const it=v.tp==='pronta'?[{k:'argcontra',q:v.A*v.e*100*20/50}]:v.tp==='auto'?[{k:'autonivel',q:v.A*v.e*1000*1.8/20}]:argam(V,...tr(v.tp));
+   return {items:it,info:[['Volume',fmt(V,3)+' m³']],notes:['Contrapiso aderido: 2 a 5 cm. Acima de 5 cm considere enchimento leve ou concreto.']}}},
+ {id:'concreto',g:'Concreto e fundações',n:'Traço de concreto',ic:'🏗',loss:5,f:[F.vol('V','Volume de concreto',1),F.sel('fck','Resistência (fck)',FCKOPT),F.sel('us','Origem',[['0','Feito na obra (betoneira)'],['1','Usinado (concreteira)']])],
+  c(v,L){const m=concMix(+v.fck);const it=concreto(v.V,v.fck,v.us==='1');
+   const lat=x=>fmt(x*50/1500/.018*(1),1);
+   return {items:it,info:[['Traço em massa',`1 : ${fmt(m.a,1)} : ${fmt(m.p,1)}  (a/c ${fmt(m.x,2)})`],['Cimento por m³',fmt(m.C,0)+' kg ('+fmt(m.C/50,1)+' sacos)'],['Por saco de 50 kg',`${fmt(m.a*50/1500/.018,1)} latas de areia + ${fmt(m.p*50/1450/.018,1)} latas de brita + ${fmt(m.x*50,0)} L de água`]],notes:['Traço de referência. Concreto estrutural pede dosagem com os materiais da obra, controle (NBR 12655) e cura úmida por 7 dias.']}}},
+ {id:'escav',g:'Concreto e fundações',n:'Cubicagem de terra (escavação e retirada)',ic:'🚜',loss:0,f:[F.sel('md','Forma',[['area','Área x profundidade'],['vala','Vala (comprimento x largura x profundidade)'],['vol','Volume já calculado']]),F.area('A','Área (opção área)',50),F.len('c','Comprimento (opção vala)',30),F.len('l','Largura (opção vala)',.4),F.len('p','Profundidade',1),F.vol('V','Volume (opção volume)',0),F.sel('so','Tipo de solo (empolamento)',[['.25','Terra comum (25%)'],['.12','Areia (12%)'],['.40','Argila (40%)'],['.30','Saibro / cascalho (30%)'],['.50','Rocha fragmentada (50%)']]),F.sel('cb','Caçamba / caminhão',[['4','Caçamba 4 m³'],['5','Caçamba 5 m³'],['6','Caminhão 6 m³'],['12','Caminhão basculante 12 m³'],['14','Caminhão basculante 14 m³']]),F.vol('at','Aterro compactado necessário (opcional)',0)],
+  c(v,L){const Vc=v.md==='area'?v.A*v.p:v.md==='vala'?v.c*v.l*v.p:v.V,Vs=Vc*(1+ +v.so),nv=ceil(Vs/v.cb),At=v.at*1.3;
+   return {items:[{k:'cacamba',q:nv,nl:1,n:`Viagens de ${v.cb} m³ (bota-fora)`},...(v.at?[{n:'Terra / saibro para aterro (solta)',u:'m³',p:+(65*ufFactor(S.calc.uf)).toFixed(2),q:At,nl:1}]:[])],info:[['Volume no corte (geométrico)',fmt(Vc,2)+' m³'],['Volume solto (com empolamento)',fmt(Vs,2)+' m³'],['Viagens',nv],...(v.at?[['Terra solta para o aterro (contração 30%)',fmt(At,2)+' m³']]:[])],notes:['Escavações acima de 1,25 m exigem escoramento (NR-18). Confira a licença de bota-fora no município.']}}},
+ {id:'baldrame',g:'Concreto e fundações',n:'Viga baldrame',ic:'➖',loss:5,f:[F.len('c','Comprimento total',30),F.len('b','Largura',15,'cm'),F.len('h','Altura',30,'cm'),F.n('nb','Barras longitudinais',4),F.sel('db','Bitola longitudinal (mm)',BIT,'10'),F.sel('de','Bitola do estribo (mm)',BIT,'5'),F.len('s','Espaçamento dos estribos',15,'cm'),F.len('la','Lastro de concreto magro',5,'cm'),F.sel('fck','Concreto',FCKOPT),F.chk('im','Impermeabilizar (emulsão asfáltica)',1)],
+  c(v,L){const V=v.c*v.b*v.h,ne=ceil(v.c/v.s)+1;
+   const it=[...concreto(V,v.fck),...(v.la?concreto(v.c*(v.b+.1)*v.la,10).map(x=>({...x,n:(x.n||matName(x.k))+' (lastro)'})):[]),...aco([[v.db,v.nb*v.c*1.1],[v.de,ne*estribo(v.b,v.h)]],L).map(x=>({...x})),...forma(2*v.h*v.c,L)];
+   if(v.im)it.push({k:'emuls',q:(2*v.h+v.b)*v.c*1.0/18});
+   return {items:it,info:[['Concreto',fmt(V,3)+' m³'],['Estribos',ne+' un']],notes:['Dimensões e armadura de referência: siga o projeto estrutural.']}}},
+ {id:'broca',g:'Concreto e fundações',n:'Brocas (estacas escavadas)',ic:'⬇',loss:5,f:[F.n('q','Quantidade',10,'un'),F.len('d','Diâmetro',25,'cm'),F.len('p','Profundidade',3),F.n('nb','Barras por broca',4),F.sel('db','Bitola (mm)',BIT,'10'),F.len('la','Comprimento armado',2),F.sel('fck','Concreto',FCKOPT)],
+  c(v,L){const V=v.q*Math.PI*v.d*v.d/4*v.p,ne=ceil(v.la/.2)+1;
+   return {items:[...concreto(V,v.fck),...aco([[v.db,v.q*v.nb*(v.la+.5)],['5',v.q*ne*Math.PI*(v.d-.06)]],L)],info:[['Concreto',fmt(V,3)+' m³'],['Volume por broca',fmt(V/v.q,3)+' m³']],notes:['Brocas manuais (trado) até ≈ 3 m e Ø 20–30 cm, só para cargas pequenas e solo sem água. Confirme com sondagem.']}}},
+ {id:'sapata',g:'Concreto e fundações',n:'Sapatas',ic:'⏹',loss:5,f:[F.n('q','Quantidade',8,'un'),F.len('A','Lado A',.8),F.len('B','Lado B',.8),F.len('h','Altura total',.4),F.len('h0','Altura da base reta (0 = sapata retangular)',.2),F.len('pc','Seção do pilar (lado)',.2),F.sel('db','Bitola da malha (mm)',BIT,'10'),F.len('s','Espaçamento da malha',15,'cm'),F.sel('fck','Concreto',FCKOPT)],
+  c(v,L){let V1;if(!v.h0||v.h0>=v.h)V1=v.A*v.B*v.h;else{const a=v.pc+.05,b=v.pc+.05,A1=v.A*v.B,A2=a*b;V1=v.h0*A1+(v.h-v.h0)/3*(A1+A2+Math.sqrt(A1*A2))}
+   const V=V1*v.q,nA=ceil(v.B/v.s)+1,nB=ceil(v.A/v.s)+1,m=v.q*(nA*(v.A-.1+.3)+nB*(v.B-.1+.3));
+   return {items:[...concreto(V,v.fck),...concreto(v.q*(v.A+.1)*(v.B+.1)*.05,10).map(x=>({...x,n:(x.n||matName(x.k))+' (lastro)'})),...aco([[v.db,m]],L),...forma(v.q*2*(v.A+v.B)*(v.h0||v.h),L)],info:[['Concreto por sapata',fmt(V1,3)+' m³'],['Concreto total',fmt(V,3)+' m³'],['Malha',`${nA} x ${nB} barras por sapata`]],notes:['Sapata troncopiramidal: volume pela fórmula do tronco de pirâmide. Dimensione com a carga do pilar e a tensão do solo (veja a aba Estrutural).']}}},
+ {id:'vigapilar',g:'Concreto e fundações',n:'Vigas e pilares',ic:'🏛',loss:5,f:[F.sel('tp','Elemento',[['viga','Viga'],['pilar','Pilar']]),F.n('q','Quantidade',6,'un'),F.len('b','Largura (b)',14,'cm'),F.len('h','Altura / outro lado (h)',30,'cm'),F.len('c','Comprimento de cada (vão ou altura)',3),F.n('nb','Barras longitudinais',4),F.sel('db','Bitola longitudinal (mm)',BIT,'10'),F.sel('de','Bitola do estribo (mm)',BIT,'5'),F.len('s','Espaçamento dos estribos',15,'cm'),F.sel('fck','Concreto',FCKOPT),F.sel('us','Origem',[['0','Feito na obra'],['1','Usinado']])],
+  c(v,L){const V=v.q*v.b*v.h*v.c,ne=ceil(v.c/v.s)+1,fm=v.tp==='viga'?v.q*v.c*(2*v.h+v.b):v.q*v.c*2*(v.b+v.h);
+   return {items:[...concreto(V,v.fck,v.us==='1'),...aco([[v.db,v.q*v.nb*(v.c+.6)],[v.de,v.q*ne*estribo(v.b,v.h)]],L),...forma(fm,L),...(v.tp==='viga'?[{k:'pontalete',q:v.q*ceil(v.c/.8)}]:[])],info:[['Concreto',fmt(V,3)+' m³'],['Forma',fmt(fm,2)+' m²'],['Taxa de aço',fmt(aco([[v.db,v.q*v.nb*(v.c+.6)],[v.de,v.q*ne*estribo(v.b,v.h)]],1).filter(x=>x.k==='aco').reduce((a,x)=>a+x.q,0)/V,0)+' kg/m³']],notes:['NBR 6118: pilar com menor dimensão ≥ 19 cm (14 cm com coeficiente adicional), cobrimento conforme a agressividade. Siga o projeto.']}}},
+ {id:'laje',g:'Concreto e fundações',n:'Laje (pré-moldada ou maciça)',ic:'▤',loss:5,f:[F.sel('tp','Tipo',[['h8','Treliçada H8 com EPS (capa 4 cm)'],['h12','Treliçada H12 com EPS (capa 4 cm)'],['h16','Treliçada H16 com EPS (capa 5 cm)'],['cer','Treliçada H8 com lajota cerâmica'],['mac','Maciça']]),F.len('v','Vão (direção das vigotas)',4),F.len('l','Largura',5),F.len('e','Espessura da maciça',10,'cm'),F.n('tx','Taxa de aço da maciça',80,'kg/m³'),F.sel('fck','Concreto',FCKOPT),F.sel('us','Origem',[['0','Feito na obra'],['1','Usinado']]),F.len('pd','Pé-direito (escoramento)',2.8)],
+  c(v,L){const A=v.v*v.l,it=[];let info=[['Área',fmt(A)+' m²']];
+   if(v.tp==='mac'){const V=A*v.e;it.push(...concreto(V,v.fck,v.us==='1'),{k:'aco',q:V*v.tx*L,nl:1,n:'Aço CA-50/CA-60 (taxa informada)'},{k:'arame',q:V*v.tx*.02},{k:'compens',q:A/2.42},{k:'pontalete',q:A*1.2});info.push(['Concreto',fmt(V,3)+' m³'])}
+   else{const cons={h8:.05,h12:.065,h16:.085,cer:.055}[v.tp],ie=v.tp==='cer'?.40:.42,nv=ceil(v.l/ie)+1,V=A*cons;
+    it.push({k:'vigota',q:nv*(v.v+.2),n:`Vigota treliçada — ${nv} peças de ${fmt(v.v+.2,2)} m`});
+    if(v.tp==='cer')it.push({k:'lajota',q:(nv-1)*ceil(v.v/.2)});else it.push({k:'eps',q:(nv-1)*ceil(v.v/1)});
+    it.push(...concreto(V,v.fck,v.us==='1'),{k:'telaq92',q:A*1.1/6},{k:'pontalete',q:A/1.1},{k:'tabua',q:nv*v.v/1.2,n:'Tábua para guias de escoramento'});info.push(['Concreto (capa + nervuras)',fmt(V,3)+' m³'],['Vigotas',nv+' un (intereixo '+fmt(ie*100,0)+' cm)'])}
+   return {items:it,info,notes:['Vão máximo usual sem cálculo: H8 até ≈3,5 m, H12 até ≈5 m, H16 até ≈6 m (cargas residenciais). Escoramento a cada ≈1 m. Confirme com o fabricante da laje.']}}},
+ /* ===== estruturas e coberturas ===== */
+ {id:'telhado',g:'Telhado e cobertura',n:'Telhado e cobertura (telhas)',ic:'🏠',loss:5,f:[F.len('c','Comprimento da cobertura (projeção)',10),F.len('l','Largura / vão (projeção)',8),F.len('bei','Beiral',.5),F.sel('ag','Águas',[['2','2 águas'],['1','1 água'],['4','4 águas']]),F.n('i','Inclinação',30,'%'),F.sel('tt','Telha',[['colonial','Cerâmica colonial/paulista (≈26 un/m², mín. 25%)'],['romana','Cerâmica romana (≈16 un/m², mín. 30%)'],['portuguesa','Cerâmica portuguesa (≈17 un/m², mín. 30%)'],['francesa','Cerâmica francesa (≈16 un/m², mín. 32%)'],['americana','Cerâmica americana (≈12,5 un/m², mín. 30%)'],['concreto','Concreto (≈10,5 un/m², mín. 30%)'],['fibro','Fibrocimento 2,44 x 1,10 (mín. 10%)'],['metal','Metálica trapezoidal (mín. 5%)'],['sand','Sanduíche termoacústica (mín. 5%)'],['shingle','Shingle (mín. 30%)']]),F.chk('ms','Manta de subcobertura',1)],
+  c(v,L){const T={colonial:[26,25],romana:[16,30],portuguesa:[17,30],francesa:[16,32],americana:[12.5,30],concreto:[10.5,30],fibro:[0,10],metal:[0,5],sand:[0,5],shingle:[0,30]}[v.tt];
+   const C=v.c+2*v.bei,W=v.l+2*v.bei,i=v.i/100,Ap=C*W,Ar=Ap*Math.sqrt(1+i*i);
+   const cum=v.ag==='1'?0:v.ag==='2'?C:Math.max(0,C-W),esp=v.ag==='4'?4*W/2*Math.sqrt(2+i*i):0,lin=cum+esp;
+   const it=[];
+   if(T[0])it.push({k:v.tt==='concreto'?'telhacon':'telhacer',q:Ar*T[0],n:'Telha '+v.tt});
+   else if(v.tt==='fibro')it.push({k:'telhafib',q:Ar/2.415},{k:'fixtelha',q:Ar/2.415*2});
+   else if(v.tt==='metal'||v.tt==='sand')it.push({k:v.tt==='metal'?'telhamet':'telhasand',q:Ar*1.05},{k:'autobroc',q:Ar*5/100});
+   else it.push({k:'shingle',q:Ar/3},{n:'Chapa OSB 11 mm 1,20 x 2,40 (base do shingle)',u:'chapa',p:+(95*ufFactor(S.calc.uf)).toFixed(2),q:Ar/2.88});
+   if(lin)it.push({k:'cumeeira',q:lin*(v.tt==='fibro'||v.tt==='metal'||v.tt==='sand'?1:3),n:`Cumeeira / espigão (${fmt(lin,1)} m)`});
+   if(v.ms&&v.tt!=='shingle')it.push({k:'mantasub',q:Ar*1.1});
+   const warn=v.i<T[1]?[`⚠ Inclinação abaixo do mínimo usual para esta telha (${T[1]}%): risco de infiltração.`]:[];
+   return {items:it,info:[['Área em projeção',fmt(Ap)+' m²'],['Área real do telhado',fmt(Ar)+' m²'],['Ângulo',fmt(Math.atan(i)*180/Math.PI,1)+'°'],['Cumeeiras e espigões',fmt(lin,1)+' m']],notes:[...warn,'Área real = projeção × √(1 + i²). Confira as recomendações do fabricante da telha.']}}},
+ {id:'esttel',g:'Telhado e cobertura',n:'Estrutura de telhado (madeira ou metálica)',ic:'📐',loss:10,f:[F.sel('tp','Estrutura',[['mad','Madeira'],['met','Metálica (perfis de aço)']]),F.sel('pt','Telha',[['pes','Pesada (cerâmica / concreto)'],['lev','Leve (fibrocimento / metálica)']]),F.len('c','Comprimento (projeção)',10),F.len('l','Vão (largura em projeção)',8),F.len('bei','Beiral',.5),F.n('i','Inclinação',30,'%'),F.sel('ag','Águas',[['2','2 águas'],['1','1 água'],['4','4 águas']])],
+  c(v,L){const C=v.c+2*v.bei,W=v.l+2*v.bei,i=v.i/100,Ar=C*W*Math.sqrt(1+i*i),it=[];let info=[['Área real',fmt(Ar)+' m²']];
+   if(v.tp==='mad'){
+    if(v.pt==='pes'){it.push({k:'caibro',q:Ar/.5},{k:'ripa',q:Ar/.34})}
+    it.push({k:'terca',q:Ar/(v.pt==='pes'?1.6:1.5)});
+    if(v.ag!=='1'){const nt=ceil(v.c/3)+1,mt=nt*v.l*(1+Math.sqrt(1+i*i)+.6);it.push({k:'viga616',q:mt,n:`Viga 6 x 16 para ${nt} tesouras`});info.push(['Tesouras',nt+' un (a cada ≈3 m)'])}
+    it.push({k:'prego',q:Ar*.15},{n:'Cupinicida / imunizante para madeira 5 L',u:'galão',p:+(120*ufFactor(S.calc.uf)).toFixed(2),q:Ar/60});
+   }else{const kg=Ar*(v.pt==='pes'?14:7);it.push({k:'perfil',q:kg,n:'Aço em perfis (tesouras, terças'+(v.pt==='pes'?', caibros e ripas metálicas)':')')},{k:'fundo',q:kg*.03*2/10/3.6},{k:'esmalte',q:kg*.03*2/10/3.6},{k:'autobroc',q:Ar*6/100});info.push(['Peso estimado de aço',fmt(kg,0)+' kg ('+fmt(kg/Ar,1)+' kg/m²)'])}
+   return {items:it,info,notes:['Espaçamentos usuais: caibros 50 cm, ripas pela galga da telha (≈34 cm), terças 1,5–2 m, tesouras a cada ≈3 m. Madeira tratada; estrutura dimensionada por profissional (NBR 7190 / NBR 14762).']}}},
+ {id:'metalica',g:'Estruturas metálicas',n:'Estrutura metálica (galpão / cobertura)',ic:'🏭',loss:5,f:[F.len('c','Comprimento',30),F.len('l','Vão livre (largura)',15),F.len('pd','Pé-direito',6),F.len('ep','Espaçamento entre pórticos',6),F.sel('cb','Cobertura',[['lev','Leve (telha metálica / fibrocimento)'],['pes','Pesada (telha sanduíche, forro, equipamentos)']])],
+  c(v,L){const A=v.c*v.l,base=v.l<=10?14:v.l<=15?17:v.l<=20?21:v.l<=30?27:34,kgm2=base*(v.cb==='pes'?1.25:1)*(v.pd>8?1.1:1),kg=A*kgm2,np=ceil(v.c/v.ep)+1,nc=np*2;
+   return {items:[{k:'perfil',q:kg},{k:'chumb',q:nc*4},{k:'fundo',q:kg*.028*2/10/3.6},{k:'esmalte',q:kg*.028*2/10/3.6},{k:'autobroc',q:A*5/100}],info:[['Área coberta',fmt(A)+' m²'],['Taxa estimada',fmt(kgm2,1)+' kg/m²'],['Peso de aço',fmt(kg,0)+' kg'],['Pórticos',np+' ('+nc+' colunas)']],notes:['Estimativa de anteprojeto por taxa de consumo. O dimensionamento exige projeto (NBR 8800 / NBR 14762, vento pela NBR 6123). Use o módulo Estrutural para perfis.']}}},
+ {id:'escada',g:'Estruturas metálicas',n:'Escada (cálculo e materiais)',ic:'🪜',loss:5,f:[F.len('H','Altura piso a piso',2.88),F.len('lg','Largura da escada',.9),F.len('e','Espelho desejado',17.5,'cm'),F.sel('tp','Tipo',[['conc','Concreto armado'],['met','Metálica (longarinas + chapa xadrez)']]),F.len('t','Espessura da laje da escada (concreto)',12,'cm'),F.sel('fck','Concreto',FCKOPT)],
+  c(v,L){const n=Math.max(2,Math.round(v.H/v.e)),e=v.H/n,p=Math.min(.32,Math.max(.28,.64-2*e)),comp=(n-1)*p,inc=Math.sqrt(comp*comp+v.H*v.H),bl=2*e+p,ang=Math.atan(v.H/comp)*180/Math.PI;
+   const it=[];const info=[['Espelhos (degraus)',n+' de '+fmt(e*100,1)+' cm'],['Pisos',(n-1)+' de '+fmt(p*100,1)+' cm'],['Comprimento horizontal',fmt(comp,2)+' m'],['Inclinação',fmt(ang,1)+'°'],['Blondel 2e + p',fmt(bl*100,1)+' cm (ideal 63 a 65)']];
+   if(v.tp==='conc'){const V=v.lg*(inc*v.t+(n-1)*e*p/2);it.push(...concreto(V,v.fck),{k:'aco',q:V*90*L,nl:1,n:'Aço CA-50/CA-60 (≈90 kg/m³)'},{k:'arame',q:V*90*.02},...forma(v.lg*inc+2*(inc*v.t+(n-1)*e*p/2)+n*e*v.lg,L));info.push(['Concreto',fmt(V,3)+' m³'])}
+   else{const kg=2*inc*12.2+(n-1)*v.lg*p*37.3+(n-1)*2*.6;it.push({k:'perfil',q:2*inc*12.2,n:'Longarinas perfil U 6" (2 un)'},{k:'chapax',q:(n-1)*v.lg*p*37.3,n:'Chapa xadrez 4,75 mm (degraus)'},{k:'fundo',q:kg*.03*2/10/3.6},{k:'esmalte',q:kg*.03*2/10/3.6});info.push(['Peso de aço',fmt(kg,0)+' kg'])}
+   const w=[];if(e<.16||e>.18)w.push('⚠ Espelho fora de 16–18 cm (NBR 9050 para rotas acessíveis / NBR 9077).');if(p<.28)w.push('⚠ Piso menor que 28 cm.');if(bl<.63||bl>.65)w.push('⚠ Fórmula de Blondel fora de 63–65 cm.');
+   return {items:it,info,notes:[...w,'Altura livre mínima sobre a escada: 2,10 m. Corrimão dos dois lados (0,92 m) e guarda-corpo onde houver desnível: veja "Corrimão e guarda-corpo".']}}},
+ {id:'corrimao',g:'Acessibilidade (NBR 9050)',n:'Corrimão e guarda-corpo',ic:'🛗',loss:5,f:[F.len('c','Comprimento',6),F.sel('tp','Tipo',[['cor','Corrimão fixado na parede'],['gc','Guarda-corpo tubular'],['gv','Guarda-corpo com vidro']]),F.sel('mt','Material',[['tuboinox','Aço inox 304'],['tuboaco','Aço carbono galvanizado / pintado'],['tuboal','Alumínio']]),F.len('h','Altura do guarda-corpo',1.1),F.len('em','Espaçamento dos montantes',1.2),F.n('ld','Lados',1),F.chk('dup','Corrimão duplo (0,70 m e 0,92 m — NBR 9050)',0)],
+  c(v,L){const it=[],nc=v.dup?2:1,lc=(v.c+.6)*nc*v.ld;let info=[];
+   if(v.tp==='cor'){it.push({k:v.mt,q:lc,n:matName(v.mt)+' (corrimão)'},{k:'suportecor',q:(ceil(v.c/1)+1)*nc*v.ld})}
+   else{const nm=(ceil(v.c/v.em)+1)*v.ld;it.push({k:v.mt,q:lc+nm*v.h,n:matName(v.mt)+` (corrimão + ${nm} montantes)`});
+    if(v.tp==='gc'){const nb=ceil(v.h/.11);it.push({k:v.mt,q:v.c*v.ld*Math.max(2,nb-1),n:'Tubos horizontais/verticais de vedação (vãos ≤ 11 cm)'})}
+    else it.push({k:'vidro',q:v.c*(v.h-.1)*v.ld});
+    it.push({k:'chumb',q:nm*4});info.push(['Montantes',nm+' un'])}
+   const w=v.tp!=='cor'&&v.h<1.1?['⚠ Guarda-corpo abaixo de 1,10 m (NBR 14718).']:[];
+   return {items:it,info,notes:[...w,'Corrimão: Ø 3 a 4,5 cm, 4 cm livres da parede, prolongamento de 30 cm no início e no fim (NBR 9050). Guarda-corpo: vãos que não deixem passar esfera de 11 cm (NBR 14718).']}}},
+ {id:'rampa',g:'Acessibilidade (NBR 9050)',n:'Rampa de acessibilidade',ic:'♿',loss:5,f:[F.len('h','Desnível a vencer',50,'cm'),F.len('lg','Largura da rampa',1.5),F.sel('i','Inclinação',[['5','5,00% (1:20)'],['6.25','6,25% (1:16)'],['8.33','8,33% (1:12)'],['10','10% (só reforma, sem alternativa)'],['12.5','12,5% (só reforma, sem alternativa)']],'8.33'),F.len('e','Espessura do piso de concreto',10,'cm')],
+  c(v,L){const i=+v.i/100,T={5:[1.5,99],6.25:[1,14],8.33:[.8,15],10:[.2,4],12.5:[.075,1]}[v.i],ns=ceil(v.h/T[0]),cs=v.h/ns/i,ct=v.h/i,np=ns-1,cp=1.2,tot=ct+np*cp,A=(tot+2*cp)*v.lg,lc=2*2*(tot+.6);
+   const w=[];if(ns>T[1])w.push(`⚠ Para ${v.i}% a norma admite no máximo ${T[1]} segmentos; reduza a inclinação ou use plataforma elevatória.`);if(v.lg<1.2)w.push('⚠ Largura abaixo do mínimo admissível (1,20 m; recomendável 1,50 m).');
+   return {items:[...concreto(A*v.e,20),{k:'telaq92',q:A*1.1/6},{k:'tuboinox',q:lc,n:'Corrimão duplo dos 2 lados (0,70 e 0,92 m) com prolongamentos'},{k:'suportecor',q:ceil(tot)*4+8},{n:'Piso tátil de alerta (início e fim)',u:'m²',p:+(95*ufFactor(S.calc.uf)).toFixed(2),q:2*v.lg*.5}],
+    info:[['Segmentos de rampa',`${ns} de ${fmt(cs,2)} m (desnível ${fmt(v.h/ns*100,1)} cm cada)`],['Comprimento só de rampa',fmt(ct,2)+' m'],['Patamares intermediários',`${np} de ${fmt(cp,2)} m`],['Comprimento total (sem patamares de início/fim)',fmt(tot,2)+' m'],['Área com patamares de início e fim',fmt(A,2)+' m²']],
+    notes:[...w,'NBR 9050: patamares de no mínimo 1,20 m no início, no fim e entre segmentos; inclinação transversal até 2% (interna) ou 3% (externa); guia de balizamento ≥ 5 cm; corrimão nos dois lados a 0,92 e 0,70 m. Confira a edição vigente da norma.']}}},
+ {id:'pcd',g:'Acessibilidade (NBR 9050)',n:'Banheiro PCD',ic:'🚻',loss:0,f:[F.len('c','Comprimento do banheiro',2.2),F.len('l','Largura do banheiro',1.7),F.len('pt','Vão livre da porta',90,'cm'),F.chk('ch','Tem chuveiro',1),F.chk('lv','Tem lavatório',1)],
+  c(v,L){const ck=(ok,t)=>[(ok?'✔ ':'✘ ')+t,ok?'atende':'não atende'];const giro=Math.min(v.c,v.l)>=1.5;
+   const info=[ck(giro,'Área de giro de 360° (Ø 1,50 m)'),ck(v.pt>=.8,'Porta com vão livre ≥ 0,80 m, abrindo para fora'),ck(v.c*v.l>=2.55,'Área útil compatível com bacia + transferência lateral (0,80 x 1,20 m)'),['Bacia','altura 0,46 m com assento; sem abertura frontal'],['Barras da bacia','horizontal 0,80 m na lateral e no fundo, a 0,75 m do piso'],['Lavatório','sem coluna, borda a 0,78–0,80 m, altura livre 0,73 m'],['Espelho','borda inferior a no máximo 0,90 m'],['Alarme de emergência','a 0,40 m do piso, junto à bacia'+(v.ch?' e ao banco':'')]];
+   if(v.ch)info.push(['Chuveiro','box 0,90 x 0,95 m, banco articulado de 0,45 m, barras em L, sem desnível ou desnível ≤ 1,5 cm']);
+   return {items:[{k:'baciapcd',q:1},{k:'barra80',q:2},...(v.lv?[{k:'lavpcd',q:1},{k:'barra70',q:2,n:'Barras de apoio do lavatório (laterais)'},{k:'torn',q:1},{k:'espelho',q:.5}]:[]),...(v.ch?[{k:'bancopcd',q:1},{k:'barra70',q:2,n:'Barras do chuveiro (em L)'}]:[]),{k:'alarme',q:1},{n:'Puxador horizontal na porta (0,40 m)',u:'un',p:+(120*ufFactor(S.calc.uf)).toFixed(2),q:1}],info,notes:['Lista de verificação resumida da NBR 9050:2020. Faça o projeto com a norma completa e confira a edição vigente.']}}},
+ /* ===== instalações ===== */
+ {id:'ar',g:'Instalações',n:'Ar-condicionado por ambiente',ic:'❄',loss:5,f:[F.area('A','Área do ambiente',15),F.len('pd','Pé-direito',2.7),F.n('ps','Pessoas',2),F.n('el','Aparelhos eletrônicos',1),F.sel('sol','Sol',[['600','Sem sol da tarde'],['800','Sol da tarde / último andar']]),F.sel('amb','Ambiente',[['1','Quarto / sala'],['1.15','Cozinha / ambiente com fogão'],['1.1','Escritório / comércio']]),F.len('d','Distância evaporadora–condensadora',4)],
+  c(v,L){const btu=(v.A*v.sol*(v.pd>2.7?v.pd/2.7:1)+Math.max(0,v.ps-1)*600+v.el*600)*v.amb,STD=[9000,12000,18000,22000,24000,30000,36000,48000,60000],cap=STD.find(x=>x>=btu)||60000,pr={9000:2300,12000:2800,18000:3900,22000:4600,24000:5000,30000:6600,36000:7900,48000:10500,60000:13500}[cap];
+   return {items:[{n:`Ar-condicionado split inverter ${cap.toLocaleString('pt-BR')} BTU/h`,u:'un',p:+(pr*ufFactor(S.calc.uf)).toFixed(2),q:1,nl:1},{k:'cobre',q:v.d+1},{k:'isol',q:(v.d+1)*2},{k:'cabopp',q:v.d+3},{k:'dreno',q:v.d+2},{k:'suporte',q:1,nl:1},{k:'disj',q:1,nl:1},{k:'fitapvc',q:1,nl:1}],
+    info:[['Carga térmica estimada',fmt(btu,0)+' BTU/h'],['Aparelho indicado',cap.toLocaleString('pt-BR')+' BTU/h'],['Circuito',cap<=12000?'220 V, cabo 2,5 mm², disjuntor 16 A':cap<=24000?'220 V, cabo 4 mm², disjuntor 20–25 A':'220 V, cabo 6 mm², disjuntor 32 A (conferir o manual)']],notes:['Regra prática: 600 BTU/m² (800 com sol da tarde) + 600 por pessoa extra e por eletrônico. Para ambientes grandes ou com muito vidro, faça o cálculo de carga térmica (NBR 16401).']}}},
+ {id:'eletrica',g:'Instalações',n:'Elétrica por ambiente (NBR 5410)',ic:'⚡',loss:10,f:[F.sel('tp','Ambiente',[['sala','Sala / quarto'],['coz','Cozinha / copa'],['serv','Área de serviço'],['ban','Banheiro'],['var','Varanda'],['out','Garagem / corredor / outros']]),F.len('c','Comprimento',4),F.len('l','Largura',3.5),F.n('tue','Tomadas de uso específico (chuveiro, forno, ar…)',0),F.n('ptue','Potência total dos TUEs',0,'W')],
+  c(v,L){const A=v.c*v.l,P=2*(v.c+v.l);const ilVA=A<=6?100:100+60*Math.floor((A-6)/4);
+   let tug,tugVA;if(v.tp==='ban'){tug=1;tugVA=600}else if(v.tp==='coz'||v.tp==='serv'){tug=ceil(P/3.5);tugVA=Math.min(3,tug)*600+Math.max(0,tug-3)*100}else if(v.tp==='var'||v.tp==='out'){tug=1;tugVA=100}else{tug=A<=2.25?1:ceil(P/5);tugVA=tug*100}
+   const luz=A>20?2:1,pts=luz+tug+v.tue+1;
+   return {items:[{k:'eletrod',q:pts*4+P/2},{k:'fio15',q:(luz+1)*4*3},{k:'fio25',q:tug*4*3+P},...(v.tue?[{k:'fio6',q:v.tue*8*3}]:[]),{k:'cx42',q:tug+v.tue+1},{k:'cx44',q:luz},{k:'tomada',q:tug+v.tue},{k:'interr',q:1},{k:'lampada',q:luz}],
+    info:[['Área / perímetro',fmt(A)+' m² / '+fmt(P)+' m'],['Iluminação (mínimo)',luz+' ponto(s), '+ilVA+' VA'],['Tomadas de uso geral (mínimo)',tug+' TUG, '+tugVA+' VA'],['Uso específico',v.tue+' TUE, '+fmt(v.ptue,0)+' W'],['Potência do ambiente',fmt(ilVA+tugVA+v.ptue,0)+' VA']],
+    notes:['Quantidades mínimas da NBR 5410 (9.5.2). Circuitos separados para iluminação, tomadas e cada TUE acima de 10 A; DR de 30 mA em áreas molhadas. Para escolher fio e disjuntor use "Circuito elétrico".']}}},
+ {id:'circuito',g:'Instalações',n:'Circuito elétrico (fio e disjuntor)',ic:'🔌',loss:10,f:[F.n('P','Potência',5500,'W'),F.sel('V','Tensão',[['220','220 V'],['127','127 V'],['380','380 V (trifásico)']]),F.len('c','Comprimento do circuito (ida)',20),F.sel('tp','Uso',[['tue','Uso específico (chuveiro, forno, ar)'],['tug','Tomadas de uso geral'],['il','Iluminação']]),F.n('fp','Fator de potência',1)],
+  c(v,L){const V=+v.V,tri=V===380,I=v.P/((tri?Math.sqrt(3):1)*V*(v.fp||1)),AMP=[[1.5,17.5],[2.5,24],[4,32],[6,41],[10,57],[16,76],[25,101],[35,125],[50,151],[70,192],[95,232]],DJ=[6,10,16,20,25,32,40,50,63,70,80,100,125];
+   const smin=v.tp==='il'?1.5:2.5;let r=null;
+   for(const [s,iz] of AMP){if(s<smin)continue;const dj=DJ.find(x=>x>=I);if(!dj||dj>iz)continue;const dv=(tri?Math.sqrt(3):2)*.0178*v.c*I/s/V*100;if(dv>4)continue;r={s,iz,dj,dv};break}
+   if(!r)return {items:[],info:[['Corrente',fmt(I,1)+' A']],notes:['Carga alta demais para a tabela: consulte um projetista.']};
+   const key={1.5:'fio15',2.5:'fio25',4:'fio4',6:'fio6',10:'fio10'}[r.s];
+   return {items:[key?{k:key,q:v.c*3}:{n:`Cabo flexível ${fmt(r.s,0)} mm²`,u:'m',p:+(r.s*1.25*ufFactor(S.calc.uf)).toFixed(2),q:v.c*3},{k:'disj',q:1,nl:1,n:`Disjuntor ${r.dj} A`},{k:'eletrod',q:v.c}],
+    info:[['Corrente de projeto',fmt(I,1)+' A'],['Seção do condutor',fmt(r.s,1)+' mm² (capacidade '+fmt(r.iz,1)+' A)'],['Disjuntor',r.dj+' A'],['Queda de tensão',fmt(r.dv,2)+'% (limite 4%)']],notes:['Método B1 (eletroduto embutido), cobre/PVC 70 °C, 2 condutores carregados, 30 °C. Agrupamento de circuitos reduz a capacidade: confira a NBR 5410.']}}},
+ {id:'hidra',g:'Instalações',n:'Hidráulica e esgoto (por aparelhos)',ic:'🚿',loss:10,f:[F.n('bs','Bacias sanitárias',2),F.n('lv','Lavatórios',2),F.n('ch','Chuveiros',2),F.n('pi','Pias de cozinha',1),F.n('tq','Tanques',1),F.n('mq','Máquinas de lavar',1),F.len('d','Distância média até cada ponto',4),F.len('co','Coletor de esgoto até a rua / fossa',15),F.chk('aq','Água quente (CPVC) em chuveiros, lavatórios e pia',0)],
+  c(v,L){const uhc=v.bs*6+v.lv*1+v.ch*2+v.pi*3+v.tq*3+v.mq*3,pts=v.bs+v.lv+v.ch+v.pi+v.tq+v.mq;
+   const it=[{k:'pvc25',q:pts*v.d/6},{k:'pvc32',q:v.d*2/6,n:'Tubo PVC 32 mm (barrilete / alimentação)'},{k:'esg100',q:(v.bs*2+v.co)/6},{k:'esg50',q:(v.pi+v.mq)*2.5/6},{k:'esg40',q:(v.lv+v.ch+v.tq)*2/6},{k:'conex',q:pts*6},{k:'registro',q:v.ch+Math.max(1,v.bs)+1},{k:'cxsif',q:Math.max(1,v.ch)},...(v.pi?[{k:'cxgord',q:1}]:[]),{k:'cola',q:pts/6},{k:'veda',q:pts/8}];
+   if(v.aq)it.push({k:'cpvc',q:(v.ch+v.lv+v.pi)*v.d/3});
+   return {items:it,info:[['Pontos de água',pts],['Unidades Hunter de contribuição (UHC)',uhc],['Ramal de esgoto da bacia','DN 100'],['Coletor/subcoletor',uhc<=180?'DN 100 (até 180 UHC, i = 1%)':'DN 150 (consulte a NBR 8160)'],['Ventilação','DN 50 no mínimo (DN 75 com bacias)']],notes:['Bacia DN 100; pia e máquina DN 50; lavatório, chuveiro e tanque DN 40 (NBR 8160). Declividade: 2% até DN 75 e 1% a partir de DN 100.']}}},
+ {id:'caixa',g:'Instalações',n:'Caixa d’água (reservatório)',ic:'🛢',loss:0,f:[F.n('p','Pessoas',4),F.n('c','Consumo por pessoa',150,'L/dia'),F.n('d','Dias de reserva',2),F.n('ps','Parte no reservatório superior',100,'%')],
+  c(v,L){const tot=v.p*v.c*v.d,sup=tot*v.ps/100,inf=tot-sup,S_=[[310,'cx310'],[500,'cx500'],[750,'cx750'],[1000,'cx1000'],[1500,'cx1500'],[2000,'cx2000'],[3000,'cx3000'],[5000,'cx5000'],[10000,'cx10000']];
+   const pick=V=>{if(V<=0)return [];const s=S_.find(x=>x[0]>=V);if(s)return [{k:s[1],q:1,nl:1}];const n=ceil(V/10000);return [{k:'cx10000',q:n,nl:1}]};
+   return {items:[...pick(sup),...pick(inf),{k:'kitcx',q:(sup?1:0)+(inf?1:0),nl:1}],info:[['Consumo diário',fmt(v.p*v.c,0)+' L'],['Reserva total',fmt(tot,0)+' L'],['Superior',fmt(sup,0)+' L'],['Inferior / cisterna',fmt(inf,0)+' L']],notes:['NBR 5626: reserva mínima de 1 dia de consumo; usual 2 dias. Com cisterna: ≈60% embaixo e 40% em cima. Some a reserva de incêndio quando exigida pelos bombeiros.']}}},
+ /* ===== áreas externas ===== */
+ {id:'muro',g:'Áreas externas',n:'Muro (completo)',ic:'🧱',loss:5,f:[F.len('c','Comprimento',20),F.len('h','Altura',2.2),F.sel('bk','Bloco',[['c1439','Bloco de concreto 14x19x39'],['c939','Bloco de concreto 9x19x39'],['b1429','Bloco cerâmico 14x19x29'],['b929','Bloco cerâmico 9x19x29']]),F.len('ep','Espaçamento dos pilaretes',2.5),F.chk('br','Brocas sob os pilaretes (Ø 25 cm, 2 m)',1),F.chk('rv','Chapisco + reboco nas duas faces',1),F.chk('pt','Pintura nas duas faces',1)],
+  c(v,L){const w=BLOCOS[v.bk][3]/100,np=ceil(v.c/v.ep)+1,Aw=v.c*v.h,it=[],info=[['Área de muro',fmt(Aw)+' m²'],['Pilaretes',np]];
+   it.push(...alvenaria(Aw,v.bk,1,'1:2:8',L).items);
+   const Vb=v.c*(w+.05)*.3,Vp=np*w*w*v.h,Vc=v.c*w*.15,Vbr=v.br?np*Math.PI*.25*.25/4*2:0;
+   it.push(...concreto(Vb+Vp+Vc+Vbr,20).map(x=>({...x,n:(x.n||matName(x.k))+' (baldrame, pilaretes, cinta'+(v.br?', brocas':'')+')'})));
+   it.push(...aco([['10',4*v.c*1.1+np*4*(v.h+.6)+(v.br?np*4*2:0)],['8',4*v.c*1.1],['5',(ceil(v.c/.15)*estribo(w+.05,.3))+np*ceil(v.h/.15)*estribo(w,w)+ceil(v.c/.2)*estribo(w,.15)]],L));
+   it.push(...forma(2*.3*v.c+np*2*w*v.h+2*.15*v.c,L));
+   if(v.rv){it.push(...argam(2*Aw*.005,1,0,3),...argam(2*Aw*.025,1,2,8))}
+   if(v.pt)it.push(...latas(2*Aw*2/9*L,'tinta18','tinta36'));
+   info.push(['Concreto',fmt(Vb+Vp+Vc+Vbr,2)+' m³']);
+   return {items:it,info,notes:['Muro de divisa até ≈2,5 m em solo firme. Acima disso, arrimo ou solo fraco: projeto estrutural. Faça juntas de dilatação a cada 15–20 m.']}}},
+ {id:'calcada',g:'Áreas externas',n:'Calçada e piso externo',ic:'🚶',loss:5,f:[F.area('A','Área',30),F.len('e','Espessura do concreto',7,'cm'),F.len('bb','Base de brita',5,'cm'),F.len('jt','Juntas a cada',2),F.chk('tl','Tela soldada Q-92',0),F.sel('fck','Concreto',FCKOPT,'20'),F.sel('ac','Acabamento',[['des','Concreto desempenado / vassourado'],['cer','Piso cerâmico antiderrapante (PEI 4/5)'],['ped','Pedra (miracema, São Tomé, etc.)']])],
+  c(v,L){const V=v.A*v.e,lj=v.A/v.jt*2*.5,it=[...concreto(V,v.fck),{k:'brita',q:v.A*v.bb,n:'Brita (base)'},{n:'Junta de dilatação (sarrafo / perfil plástico)',u:'m',p:+(4*ufFactor(S.calc.uf)).toFixed(2),q:lj}];
+   if(v.tl)it.push({k:'telaq92',q:v.A*1.1/6});
+   if(v.ac==='cer')it.push({k:'piso',q:v.A*1.1,nl:1,n:'Piso cerâmico antiderrapante externo'},{k:'acii',q:v.A*5/20},{k:'rejc',q:v.A*.3});
+   if(v.ac==='ped')it.push({n:'Pedra para piso externo',u:'m²',p:+(85*ufFactor(S.calc.uf)).toFixed(2),q:v.A*1.1,nl:1},...argam(v.A*.03,1,0,4));
+   return {items:it,info:[['Concreto',fmt(V,3)+' m³']],notes:['Calçada pública: largura e piso tátil conforme a prefeitura e a NBR 9050 (faixa livre ≥ 1,20 m, inclinação transversal ≤ 3%).']}}},
+ {id:'ferro',g:'Concreto e fundações',n:'Ferragens (peso por metro)',ic:'🔩',loss:5,f:[F.sel('b1','Bitola 1 (mm)',BIT,'10'),F.len('m1','Metros da bitola 1',120),F.sel('b2','Bitola 2 (mm)',BIT,'5'),F.len('m2','Metros da bitola 2',200),F.sel('b3','Bitola 3 (mm)',BIT,'8'),F.len('m3','Metros da bitola 3',0),F.sel('b4','Bitola 4 (mm)',BIT,'12.5'),F.len('m4','Metros da bitola 4',0)],
+  c(v,L){const it=aco([[v.b1,v.m1],[v.b2,v.m2],[v.b3,v.m3],[v.b4,v.m4]],L);
+   return {items:it,info:BITOLAS.map(([n,d])=>[n,fmt(kgm(d),3)+' kg/m · barra 12 m = '+fmt(kgm(d)*12,2)+' kg']),notes:['Peso linear = 0,006165 × d² (d em mm), densidade do aço 7.850 kg/m³. Arame recozido ≈2% do peso do aço.']}}}
+];
+const calcById=id=>CALCS.find(c=>c.id===id);
+
+/* ---------- executar uma calculadora ---------- */
+function calcVals(c){
+  const st=(S.calc.inputs[c.id]=S.calc.inputs[c.id]||{}),v={};
+  for(const f of c.f){if(f.t==='note')continue;const s=st[f.k];
+    if(f.t==='sel')v[f.k]=s&&s.v!=null&&f.o.some(o=>o[0]===s.v)?s.v:f.d;
+    else if(f.t==='chk')v[f.k]=s&&s.v!=null?!!s.v:f.d;
+    else{const u=s&&s.u||f.u,raw=s&&s.v!=null?s.v:String(f.d).replace('.',','),n=evalExpr(raw||'0');const mul=f.t==='len'?LENU[u]:f.t==='area'?AREAU[u]:f.t==='vol'?VOLU[u]:1;v[f.k]=(isFinite(n)?n:0)*(mul||1)}}
+  return v;
+}
+const INTU=new Set(['saco','lata','galão','barra','rolo','un','placa','balde','caixa','kit','pct','painel','chapa','cento','barrica','folha','tubo']);
+function runCalc(c){
+  const v=calcVals(c),lossP=S.calc.loss[c.id]!=null?S.calc.loss[c.id]:c.loss,L=1+lossP/100;let r;
+  try{r=c.c(v,L)}catch(e){console.error(e);r={items:[],info:[],notes:['Não foi possível calcular com estes valores.']}}
+  const rows=[],mg=new Map();
+  for(const it of r.items||[]){if(!it||!(it.q>0))continue;const id=(it.n||it.k)+'|'+(it.u||'')+'|'+(it.pk||'')+'|'+(it.p||'')+'|'+(it.pm||'');const q=it.nl?it.q:it.q*L;
+    if(mg.has(id))mg.get(id).q+=q;else mg.set(id,{...it,q,nl:1})}
+  for(const it of mg.values()){
+    const k=it.k,u=it.u||(MAT[k]?MAT[k][1]:'un');let q=it.q;
+    q=INTU.has(u)?ceil(q):Math.ceil(q*100-1e-6)/100;
+    const key=it.pk||(k?(it.pm&&it.pm!==1?k+'_'+it.pm.toFixed(2):k):'x_'+norm(it.n).replace(/[^a-z0-9]+/g,'_').slice(0,40)),own=S.calc.prices[key];
+    const p=own!=null?own:it.p!=null?it.p:matPrice(k)*(it.pm||1);
+    rows.push({n:it.n||matName(k),u,q,p:Math.round(p*100)/100,key,own:own!=null});}
+  return {v,loss:lossP,rows,info:r.info||[],notes:r.notes||[],total:rows.reduce((a,x)=>a+x.q*x.p,0)};
+}
+
+/* ===== TELA "CALCULADORAS": materiais por serviço, lista de materiais e ferramentas ===== */
+let calcSec='mat',calcSel='tinta',calcQ='';
+function migrateCalc(st){
+  const c=st.calc=st.calc||{};
+  c.uf=c.uf||'SP';c.prices=c.prices||{};c.inputs=c.inputs||{};c.loss=c.loss||{};c.list=c.list||[];c.cub=c.cub||{};c.dia=c.dia||{};c.serv=c.serv||{};c.cno=c.cno||[];c.tools=c.tools||{};
+  st.diario=st.diario||{obras:[],entries:[]};st.diario.obras=st.diario.obras||[];st.diario.entries=st.diario.entries||[];
+  st.estr=st.estr||{};
+  return st;
+}
+const CSECS=[['mat','🧮 Materiais por serviço'],['lista','📋 Orçamento de material'],['conv','📏 Conversor de medidas'],['uf','🗺 Custos por estado'],['pronto','🔨 Serviço pronto'],['reforma','🏡 Reforma: parcela'],['mo','👷 Mão de obra'],['dia','📅 Diárias por estado'],['cub','🏢 Orçamento CUB'],['cno','🪪 CNO da obra'],['util','📚 Utilidades e medidas']];
+const ufSel=(id='cxuf')=>`<label class="chk">Estado <select id="${id}" aria-label="Estado">${UFS.map(u=>`<option value="${u}" ${u===S.calc.uf?'selected':''}>${u} · ${UFNOME[u]}</option>`).join('')}</select></label>`;
+function vCalc(){
+  $('#view').innerHTML=`<div class="bar cx-nav" role="tablist">${CSECS.map(([k,l])=>`<button class="btn ${calcSec===k?'pri':''}" data-act="cx-sec" data-sec="${k}">${l}${k==='lista'&&S.calc.list.length?` (${S.calc.list.length})`:''}</button>`).join('')}</div><div id="cxbody"></div>`;
+  (CSEC[calcSec]||cxMat)();
+}
+const CSEC={};
+CSEC.mat=cxMat;CSEC.lista=cxLista;
+
+/* ---------- materiais por serviço ---------- */
+function cxMat(){
+  const groups=[...new Set(CALCS.map(c=>c.g))],q=norm(calcQ);
+  const list=groups.map(g=>{const cs=CALCS.filter(c=>c.g===g&&(!q||norm(c.n+' '+c.g).includes(q)));return cs.length?`<div class="cx-g">${esc(g)}</div>${cs.map(c=>`<button class="cx-item ${c.id===calcSel?'on':''}" data-act="cx-pick" data-cid="${c.id}"><span>${c.ic}</span>${esc(c.n)}</button>`).join('')}`:''}).join('')||'<p class="mut">Nada encontrado.</p>';
+  const c=calcById(calcSel)||CALCS[0];
+  const st=S.calc.inputs[c.id]||{};
+  const fld=f=>{
+    if(f.t==='note')return `<p class="mut wide">${esc(f.l)}</p>`;
+    const s=st[f.k]||{};
+    if(f.t==='sel')return `<label>${esc(f.l)}<select data-cv="${f.k}">${f.o.map(o=>`<option value="${esc(o[0])}" ${(s.v!=null?s.v:f.d)===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+    if(f.t==='chk')return `<label class="chk"><input type="checkbox" data-cv="${f.k}" ${(s.v!=null?s.v:f.d)?'checked':''}> ${esc(f.l)}</label>`;
+    const val=s.v!=null?s.v:String(f.d).replace('.',',');const u=s.u||f.u;
+    const units=f.t==='len'?Object.keys(LENU):f.t==='area'?Object.keys(AREAU):f.t==='vol'?Object.keys(VOLU):null;
+    return `<label>${esc(f.l)}<span class="cx-in"><input data-cv="${f.k}" value="${esc(val)}" inputmode="decimal" autocomplete="off">${units?`<select data-cu="${f.k}" aria-label="Unidade">${units.map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select>`:f.u?`<span class="cx-u">${esc(f.u)}</span>`:''}</span></label>`;
+  };
+  const loss=S.calc.loss[c.id]!=null?S.calc.loss[c.id]:c.loss;
+  $('#cxbody').innerHTML=`<div class="cx-grid"><aside class="card cx-list"><input id="cxq" placeholder="Buscar serviço (ex.: tinta, laje, rampa)" value="${esc(calcQ)}" autocomplete="off">${list}</aside>
+  <section><div class="card"><div class="bar"><h2 style="margin:0;flex:1">${c.ic} ${esc(c.n)}</h2>${ufSel()}<label class="chk" title="Perda estimada para este serviço (5 a 15%)">Perda <input id="cxloss" value="${fmt(loss,0)}" size="3" inputmode="decimal">%</label><button class="btn sm" data-act="cx-reset" title="Voltar aos valores de exemplo">↺ Padrão</button></div>
+  <div class="grid">${c.f.map(fld).join('')}</div><p class="mut" style="margin-top:8px">Os campos aceitam contas (ex.: <b>3,5*2,8+4*2,6</b>). Troque a unidade ao lado de cada medida: m, cm ou mm; m² ou cm²; m³ ou litros.</p></div>
+  <div id="cxres"></div></section></div>`;
+  cxRes();
+}
+function cxRes(){
+  const c=calcById(calcSel)||CALCS[0],R=runCalc(c),box=$('#cxres');if(!box)return;
+  box.innerHTML=`${R.info.length?`<div class="kpis cx-kpi">${R.info.map(([a,b])=>`<div><small>${esc(a)}</small><b>${esc(String(b))}</b></div>`).join('')}</div>`:''}
+  ${R.rows.length?`<div class="tw"><table><thead><tr><th>Material</th><th class="r">Quantidade</th><th>Un.</th><th class="r">Preço unit. (${esc(S.calc.uf)})</th><th class="r">Total</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="r nw"><b>${fmtQ(r.q)}</b></td><td>${esc(r.u)}</td><td class="r cx-p ${r.own?'man':''}"><input data-cp="${esc(r.key)}" value="${fmt(r.p)}" size="8" title="Clique para usar o seu preço (vale para todas as calculadoras)"></td><td class="r nw">${fmt(r.q*r.p)}</td></tr>`).join('')}<tr class="stage"><td colspan="4"><b>Total estimado de materiais (perda de ${fmt(R.loss,0)}% incluída)</b></td><td class="r nw"><b>${money(R.total)}</b></td></tr></tbody></table></div>`:'<p class="mut">Informe as medidas para calcular.</p>'}
+  ${R.notes.length?`<div class="warn" style="margin-top:10px">${R.notes.map(esc).join('<br>')}</div>`:''}
+  <div class="bar" style="margin-top:10px"><button class="btn pri" data-act="cx-add" ${R.rows.length?'':'disabled'}>➕ Adicionar à lista de materiais</button><button class="btn gold" data-act="cx-orc" ${R.rows.length?'':'disabled'}>📋 Lançar no orçamento aberto</button><button class="btn" data-act="cx-xls" ${R.rows.length?'':'disabled'}>⬇ Excel</button><span class="mut">Preços: ${esc(CREF.matSrc)} Células laranja = preço seu.</span></div>`;
+}
+function cxDesc(c,R){
+  const parts=c.f.filter(f=>f.t!=='note'&&f.t!=='chk').slice(0,3).map(f=>{const s=(S.calc.inputs[c.id]||{})[f.k]||{};if(f.t==='sel'){const o=f.o.find(o=>o[0]===(s.v!=null?s.v:f.d));return o?o[1].replace(/ \(.*/,''):''}return f.l.replace(/ \(.*/,'')+' '+(s.v!=null?s.v:String(f.d).replace('.',','))+(s.u||f.u?' '+(s.u||f.u):'')});
+  return parts.filter(Boolean).join(' · ');
+}
+/* lança linhas como itens avulsos (100% material) numa etapa do orçamento aberto */
+function addAvulsos(rows,stageName,share,src){
+  const b=B();let st=b.stages.find(s=>s.name===stageName);if(!st){st={id:uid(),name:stageName,items:[]};b.stages.push(st)}
+  const all=new Set(b.stages.flatMap(s=>s.items.map(i=>i.code)));let n=1;
+  rows.forEach(r=>{while(all.has('AV-'+n))n++;const code='AV-'+n;all.add(code);st.items.push({id:uid(),src:'AVULSO',code,desc:r.n,un:r.u,qty:round2(r.q),qtyF:'',cost:r.p,base:r.p,manual:false,dif:false,share:share==null?0:share,shareSrc:src||'man'})});
+  commit();return st;
+}
+
+/* ---------- orçamento de material (lista consolidada) ---------- */
+function consolidated(){
+  const m=new Map();
+  S.calc.list.forEach(g=>g.rows.forEach(r=>{const k=r.n.replace(/ — .*/,'')+'|'+r.u;let x=m.get(k);if(!x){x={n:r.n.replace(/ — .*/,''),u:r.u,q:0,t:0};m.set(k,x)}x.q+=r.q;x.t+=r.q*r.p}));
+  return [...m.values()].map(x=>({...x,p:x.q?x.t/x.q:0})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'));
+}
+function cxLista(){
+  const L=S.calc.list,tot=L.reduce((a,g)=>a+g.rows.reduce((s,r)=>s+r.q*r.p,0),0),C=consolidated();
+  $('#cxbody').innerHTML=!L.length?`<div class="card"><h2>Orçamento de material</h2><p>A lista está vazia. Use <b>Materiais por serviço</b>, calcule cada etapa da obra e toque em <b>➕ Adicionar à lista de materiais</b>. Aqui você vê tudo somado, por serviço e consolidado (quanto comprar de cimento, areia, aço…), e pode exportar para Excel ou lançar no orçamento.</p><button class="btn pri" data-act="cx-sec" data-sec="mat">Ir para as calculadoras</button></div>`:
+  `<div class="kpis"><div><small>Serviços calculados</small><b>${L.length}</b></div><div><small>Itens diferentes</small><b>${C.length}</b></div><div><small>Total estimado de materiais</small><b>${money(tot)}</b></div></div>
+  <div class="bar"><button class="btn gold" data-act="cx-lorc">📋 Lançar tudo no orçamento aberto</button><button class="btn" data-act="cx-lxls">⬇ Excel (consolidado + por serviço)</button><button class="btn" data-act="cx-lclear">Limpar lista</button></div>
+  <div class="card"><h2>Lista de compras consolidada</h2><div class="tw"><table><thead><tr><th>Material</th><th class="r">Quantidade</th><th>Un.</th><th class="r">Preço médio</th><th class="r">Total</th></tr></thead><tbody>${C.map(r=>`<tr><td>${esc(r.n)}</td><td class="r"><b>${fmtQ(r.q)}</b></td><td>${esc(r.u)}</td><td class="r">${fmt(r.p)}</td><td class="r">${fmt(r.t)}</td></tr>`).join('')}</tbody></table></div></div>
+  ${L.map((g,i)=>`<details class="card"><summary><b>${esc(g.name)}</b> <span class="mut">${esc(g.desc)} · ${esc(g.uf)} · perda ${fmt(g.loss,0)}% · ${money(g.rows.reduce((s,r)=>s+r.q*r.p,0))}</span> <button class="btn sm" data-act="cx-ldel" data-k="${i}">Remover</button></summary><div class="tw" style="margin-top:8px"><table><tbody>${g.rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="r">${fmtQ(r.q)}</td><td>${esc(r.u)}</td><td class="r">${fmt(r.p)}</td><td class="r">${fmt(r.q*r.p)}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}`;
+}
+function cxXls(name,groups){
+  const H=v=>({v,s:1}),rows=[['Material','Quantidade','Un.','Preço unit.','Total'].map(H)];
+  const sheets=[];
+  if(groups.length>1){const C=consolidated();C.forEach(r=>rows.push([r.n,{v:r.q},r.u,r.p,r.t]));rows.push(['TOTAL','','','',{v:C.reduce((a,r)=>a+r.t,0),s:3}]);sheets.push({name:'Consolidado',widths:[60,12,8,12,14],rows})}
+  const r2=[['Serviço','Material','Quantidade','Un.','Preço unit.','Total'].map(H)];groups.forEach(g=>g.rows.forEach(r=>r2.push([g.name,r.n,{v:r.q},r.u,r.p,r.q*r.p])));
+  r2.push(['','','','','TOTAL',{v:groups.reduce((a,g)=>a+g.rows.reduce((s,r)=>s+r.q*r.p,0),0),s:3}]);
+  sheets.push({name:'Por serviço',widths:[34,60,12,8,12,14],rows:r2});
+  download(name+'.xlsx',buildXLSX(sheets));
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('cx-'))return;
+  if(a==='cx-sec'){calcSec=t.dataset.sec;return vCalc()}
+  if(a==='cx-pick'){calcSel=t.dataset.cid;S.calc.tools.last=calcSel;save();cxMat();const s=$('.cx-grid section');if(s&&window.innerWidth<900)s.scrollIntoView({behavior:'smooth'});return}
+  const c=calcById(calcSel);
+  if(a==='cx-reset'){delete S.calc.inputs[c.id];delete S.calc.loss[c.id];save();cxMat()}
+  else if(a==='cx-add'){const R=runCalc(c);S.calc.list.push({id:uid(),cid:c.id,name:c.n,desc:cxDesc(c,R),uf:S.calc.uf,loss:R.loss,rows:R.rows.map(({n,u,q,p})=>({n,u,q,p})),at:nowISO()});save();toast(`"${c.n}" adicionado à lista de materiais (${S.calc.list.length} serviço(s)).`);const nb=$('[data-sec="lista"]');if(nb)nb.textContent='📋 Orçamento de material ('+S.calc.list.length+')'}
+  else if(a==='cx-orc'){const R=runCalc(c);const st=addAvulsos(R.rows.map(r=>({...r,n:r.n+' ('+c.n+')'})),'Materiais: '+c.n);toast(`${R.rows.length} itens lançados na etapa "${st.name}" do orçamento "${B().name}".`)}
+  else if(a==='cx-xls'){const R=runCalc(c);cxXls('materiais-'+fileSafe(c.n),[{name:c.n,rows:R.rows}])}
+  else if(a==='cx-lxls')cxXls('orcamento-de-material',S.calc.list);
+  else if(a==='cx-lorc'){const C=consolidated();addAvulsos(C.map(r=>({n:r.n,u:r.u,q:r.q,p:round2(r.p)})),'Materiais (lista consolidada)');toast(`${C.length} materiais lançados no orçamento "${B().name}".`)}
+  else if(a==='cx-ldel'){e.preventDefault();S.calc.list.splice(+t.dataset.k,1);save();vCalc()}
+  else if(a==='cx-lclear'){if(await ask('Limpar toda a lista de materiais?','Limpar')){S.calc.list=[];save();vCalc()}}
+  else if(CSEC_ACT[a])CSEC_ACT[a](t,e);
+});
+const CSEC_ACT={};
+function cxStore(el){
+  const c=calcById(calcSel),st=(S.calc.inputs[c.id]=S.calc.inputs[c.id]||{}),k=el.dataset.cv||el.dataset.cu,s=(st[k]=st[k]||{});
+  if(el.dataset.cu){const f=c.f.find(x=>x.k===k),T=f.t==='len'?LENU:f.t==='area'?AREAU:VOLU,old=s.u||f.u,nv=evalExpr(s.v!=null?s.v:String(f.d));
+    if(isFinite(nv)&&T[old]&&T[el.value]){const x=nv*T[old]/T[el.value];s.v=fmtQ6(+x.toPrecision(10)).replace(/\./g,'');const inp=$(`[data-cv="${k}"]`);if(inp)inp.value=s.v}s.u=el.value}
+  else s.v=el.type==='checkbox'?el.checked:el.value;
+  save();cxRes();
+}
+document.addEventListener('input',e=>{const el=e.target;
+  if(el.id==='cxq'){calcQ=el.value;const p=el.selectionStart;cxMat();const q=$('#cxq');q.focus();q.setSelectionRange(p,p);return}
+  if(el.dataset&&el.dataset.cv!=null&&el.tagName==='INPUT'&&el.type!=='checkbox')cxStore(el);
+  if(el.id==='cxloss'){const v=evalExpr(el.value);if(isFinite(v)&&v>=0&&v<=100){S.calc.loss[calcSel]=v;save();cxRes()}}
+});
+document.addEventListener('change',e=>{const el=e.target,d=el.dataset||{};
+  if(d.cv!=null&&(el.tagName==='SELECT'||el.type==='checkbox'))return cxStore(el);
+  if(d.cu!=null)return cxStore(el);
+  if(el.id==='cxuf'){S.calc.uf=el.value;save();return (CSEC[calcSec]||cxMat)()}
+  if(d.cp!=null){const v=evalExpr(el.value);if(el.value.trim()===''){delete S.calc.prices[d.cp]}else if(isFinite(v)&&v>=0)S.calc.prices[d.cp]=v;save();cxRes();return}
+});
+
+/* ===== CALCULADORAS: conversor, custos por estado, serviço pronto, reforma, mão de obra, diárias, CUB, CNO, utilidades ===== */
+const T_=(k,d)=>{const v=S.calc.tools[k];return v==null?d:v};
+const setT=(k,v)=>{S.calc.tools[k]=v;save()};
+const num=(s,d=0)=>{let v=evalExpr(String(s==null?'':s));if(!isFinite(v))v=typeof d==='string'?evalExpr(d):d;return isFinite(v)?v:0};
+const tin=(k,d,attr='')=>`<input data-tk="${k}" value="${esc(T_(k,d))}" inputmode="decimal" autocomplete="off" ${attr}>`;
+const tsel=(k,o,d)=>`<select data-tk="${k}">${o.map(([v,l])=>`<option value="${esc(v)}" ${String(T_(k,d))===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+let toolRedraw=null; /* função que redesenha só os resultados da ferramenta aberta */
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.tk!=null&&el.tagName==='INPUT'){S.calc.tools[el.dataset.tk]=el.value;save();toolRedraw&&toolRedraw()}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.tk!=null&&el.tagName==='SELECT'){S.calc.tools[el.dataset.tk]=el.value;save();(el.dataset.full!=null?()=>CSEC[calcSec]():toolRedraw||(()=>{}))()}});
+
+/* ---------- conversor de medidas ---------- */
+const CONV={
+  len:['Comprimento',{km:1000,m:1,cm:.01,mm:.001,'pol (")':.0254,'pé (ft)':.3048,jarda:.9144,milha:1609.344,braça:2.2}],
+  area:['Área',{'km²':1e6,'ha (hectare)':1e4,'alqueire paulista':24200,'alqueire mineiro/goiano':48400,'alqueire do norte':27225,'m²':1,'cm²':1e-4,'mm²':1e-6,'pé²':.09290304,'pol²':.00064516}],
+  vol:['Volume',{'m³':1,'L (litro)':.001,'dm³':.001,'cm³':1e-6,'mL':1e-6,'lata 18 L':.018,'carrinho de mão (60 L)':.06,'saco de cimento (≈35,7 L)':.0357,'galão US':.003785411784,'pé³':.028316846592}],
+  mass:['Massa',{t:1000,kg:1,g:.001,'lb (libra)':.45359237,'@ (arroba)':15,'saco de cimento 50 kg':50}],
+  pres:['Pressão / tensão',{MPa:1,'kgf/cm²':.0980665,'kN/m² (kPa)':.001,'tf/m²':.00980665,'bar':.1,'psi':.00689475729}],
+  force:['Força',{kN:1,N:.001,kgf:.00980665,tf:9.80665}],
+  load:['Carga distribuída',{'kN/m':1,'kgf/m':.00980665,'tf/m':9.80665}]
+};
+function cxConv(){
+  const cat=T_('cvcat','len'),[nm,U]=CONV[cat],units=Object.keys(U);
+  const from=units.includes(T_('cvfrom'))?T_('cvfrom'):units[1];
+  $('#cxbody').innerHTML=`<div class="two"><div><div class="card"><h2>📏 Conversor de unidades</h2><div class="grid"><label>Grandeza<select data-tk="cvcat" data-full>${Object.entries(CONV).map(([k,v])=>`<option value="${k}" ${k===cat?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Valor${tin('cvval','1')}</label><label>De<select data-tk="cvfrom">${units.map(u=>`<option ${u===from?'selected':''}>${esc(u)}</option>`).join('')}</select></label></div><div id="cvout" style="margin-top:10px"></div></div>
+  <div class="card"><h2>📐 Inclinação</h2><div class="grid"><label>Desnível${tin('inh','0,5')}</label><label>Distância horizontal${tin('inl','6')}</label></div><div id="inout" class="mut" style="margin-top:8px"></div></div></div>
+  <div><div class="card"><h2>🔁 m² ⇄ m³ (área, espessura e volume)</h2><div class="grid"><label>Área (m²)${tin('m2a','20')}</label><label>Espessura${tin('m2e','5')}</label><label>Unidade da espessura${tsel('m2u',[['cm','cm'],['mm','mm'],['m','m']],'cm')}</label><label>Volume (m³) para converter em área${tin('m3v','1')}</label></div><div id="m2out" style="margin-top:10px"></div></div>
+  <div class="card"><h2>⬛ Área e volume de figuras</h2><div class="grid"><label>Figura${tsel('fg',[['ret','Retângulo / paralelepípedo'],['tri','Triângulo / prisma'],['cir','Círculo / cilindro'],['trap','Trapézio'],['cone','Tronco de cone']],'ret')}</label><label>Medida A (m) — comprimento / base / diâmetro / base maior${tin('fa','4')}</label><label>Medida B (m) — largura / altura / — / base menor${tin('fb','3')}</label><label>Altura ou profundidade (m) — para volume${tin('fh','0')}</label></div><div id="fgout" style="margin-top:10px"></div></div></div></div>`;
+  toolRedraw=()=>{
+    const v=num(T_('cvval','1')),f=$('[data-tk="cvfrom"]').value,base=v*U[f];
+    $('#cvout').innerHTML=`<div class="tw"><table><tbody>${units.map(u=>`<tr class="${u===f?'cur':''}"><td>${esc(u)}</td><td class="r"><b>${fmtQ6(+(base/U[u]).toPrecision(8))}</b></td></tr>`).join('')}</tbody></table></div>`;
+    const h=num(T_('inh','0,5')),l=num(T_('inl','6'));$('#inout').innerHTML=l>0?`Inclinação: <b>${fmt(h/l*100,2)}%</b> · ângulo <b>${fmt(Math.atan(h/l)*180/Math.PI,2)}°</b> · proporção <b>1:${fmt(l/h,1)}</b> · comprimento na rampa ${fmt(Math.hypot(h,l),3)} m`:'';
+    const a=num(T_('m2a','20')),e=num(T_('m2e','5'))*({cm:.01,mm:.001,m:1}[T_('m2u','cm')]),V=num(T_('m3v','1'));
+    $('#m2out').innerHTML=`<div class="kpis"><div><small>${fmt(a)} m² × ${fmt(e*100,1)} cm</small><b>${fmtQ(a*e)} m³</b></div><div><small>= em litros</small><b>${fmt(a*e*1000,0)} L</b></div><div><small>${fmtQ(V)} m³ ÷ ${fmt(e*100,1)} cm</small><b>${e>0?fmtQ(V/e):'-'} m²</b></div></div>`;
+    const A=num(T_('fa','4')),B_=num(T_('fb','3')),H=num(T_('fh','0')),g=T_('fg','ret');
+    const ar={ret:A*B_,tri:A*B_/2,cir:Math.PI*A*A/4,trap:(A+B_)/2*H,cone:0}[g],P={ret:2*(A+B_),cir:Math.PI*A}[g];
+    const vol=g==='cone'?Math.PI*H/12*(A*A+A*B_+B_*B_):ar*H;
+    $('#fgout').innerHTML=`<div class="kpis">${g!=='cone'?`<div><small>Área</small><b>${fmtQ(ar)} m²</b></div>`:''}${P?`<div><small>Perímetro</small><b>${fmtQ(P)} m</b></div>`:''}${H||g==='cone'?`<div><small>Volume</small><b>${fmtQ(vol)} m³</b></div>`:''}</div><p class="mut">Trapézio: A e B são as bases e “altura” é a distância entre elas. Tronco de cone: A e B são os diâmetros.</p>`;
+  };toolRedraw();
+}
+CSEC.conv=cxConv;
+
+/* ---------- custos de materiais por estado ---------- */
+function cxUF(){
+  const k=MAT[T_('ufmat')]?T_('ufmat'):'cimento',uf=S.calc.uf,q=norm(T_('ufq',''));
+  const rank=UFS.map(u=>[u,SINAPI_M2[u]]).sort((a,b)=>b[1]-a[1]);
+  $('#cxbody').innerHTML=`<div class="warn"><b>Como os preços por estado são calculados:</b> preço médio nacional de referência × fator do estado (custo do m² SINAPI/IBGE da UF ÷ média Brasil, ${esc(CREF.date)}). São estimativas para planejar compras; para orçar, use seu fornecedor ou importe a SINAPI do seu estado na aba “SINAPI e backup”. Você pode digitar o seu preço em qualquer material (fica laranja).</div>
+  <div class="two"><div class="card"><h2>🗺 Custo do m² por estado (SINAPI/IBGE, out/2026)</h2><div class="tw" style="max-height:62vh"><table><thead><tr><th>UF</th><th class="r">R$/m²</th><th class="r">Fator</th><th class="r">${esc(matName(k))}</th></tr></thead><tbody>${rank.map(([u,v])=>`<tr class="${u===uf?'cur':''}"><td><b>${u}</b> ${esc(UFNOME[u])}</td><td class="r">${fmt(v)}</td><td class="r">${fmt(ufFactor(u),3)}</td><td class="r">${fmt(matPrice(k,u))}</td></tr>`).join('')}<tr class="stage"><td>Brasil</td><td class="r">${fmt(SINAPI_M2.BR)}</td><td class="r">1,000</td><td class="r">${fmt(MAT[k][2])}</td></tr></tbody></table></div>
+  <label style="margin-top:8px">Comparar material entre estados<select data-tk="ufmat" data-full>${Object.entries(MAT).map(([x,m])=>`<option value="${x}" ${x===k?'selected':''}>${esc(m[0])} (${esc(m[1])})</option>`).join('')}</select></label></div>
+  <div class="card"><div class="bar"><h2 style="margin:0;flex:1">Tabela de materiais em ${esc(UFNOME[uf])}</h2>${ufSel()}</div><input data-tk="ufq" placeholder="Filtrar material" value="${esc(T_('ufq',''))}" style="width:100%;margin-bottom:8px"><div id="ufmats"></div><div class="bar" style="margin-top:8px"><button class="btn" data-act="cx-ufxls">⬇ Excel (27 estados)</button><button class="btn" data-act="cx-ufreset">Apagar meus preços</button></div></div></div>`;
+  toolRedraw=()=>{const q=norm(T_('ufq',''));$('#ufmats').innerHTML=`<div class="tw" style="max-height:56vh"><table><thead><tr><th>Material</th><th>Un.</th><th class="r">Brasil</th><th class="r">${esc(uf)} (seu preço)</th></tr></thead><tbody>${Object.entries(MAT).filter(([x,m])=>!q||norm(m[0]).includes(q)).map(([x,m])=>`<tr><td>${esc(m[0])}</td><td>${esc(m[1])}</td><td class="r">${fmt(m[2])}</td><td class="r cx-p ${S.calc.prices[x]!=null?'man':''}"><input data-cp2="${x}" value="${fmt(matPrice(x,uf))}" size="8"></td></tr>`).join('')}</tbody></table></div>`};toolRedraw();
+}
+CSEC.uf=cxUF;
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.cp2){const v=evalExpr(el.value);if(!el.value.trim())delete S.calc.prices[el.dataset.cp2];else if(isFinite(v)&&v>=0)S.calc.prices[el.dataset.cp2]=v;save();el.parentNode.classList.toggle('man',S.calc.prices[el.dataset.cp2]!=null)}});
+CSEC_ACT['cx-ufxls']=()=>{const H=v=>({v,s:1}),rows=[['Material','Un.','Brasil',...UFS].map(H)];Object.entries(MAT).forEach(([x,m])=>rows.push([m[0],m[1],m[2],...UFS.map(u=>Math.round(m[2]*ufFactor(u)*100)/100)]));rows.push(['Custo do m² SINAPI (out/26)','R$/m²',SINAPI_M2.BR,...UFS.map(u=>SINAPI_M2[u])]);download('precos-materiais-por-estado.xlsx',buildXLSX([{name:'Materiais por UF',widths:[48,8,10,...UFS.map(()=>9)],rows}]))};
+CSEC_ACT['cx-ufreset']=async()=>{if(await ask('Apagar todos os preços que você digitou nas calculadoras?','Apagar')){S.calc.prices={};save();cxUF()}};
+
+/* ---------- serviço pronto ---------- */
+const servPrice=(i,uf)=>{const o=S.calc.serv[i];return o!=null?o:Math.round(SERV_PRONTO[i][2]*ufFactor(uf||S.calc.uf)/5)*5};
+function cxPronto(){
+  const uf=S.calc.uf,qs=S.calc.tools.sq||{};
+  $('#cxbody').innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0;flex:1">🔨 Quanto custa o serviço pronto? (material + mão de obra)</h2>${ufSel()}</div><p class="mut">Preço médio de mercado por unidade com material, mão de obra e lucro do prestador, ajustado para ${esc(UFNOME[uf])}. Informe as quantidades para somar a sua obra. Os preços são editáveis (ficam laranja).</p>
+  <div class="tw"><table><thead><tr><th>Serviço</th><th>Un.</th><th class="r">Preço unit. (${esc(uf)})</th><th class="r" style="width:110px">Quantidade</th><th class="r">Total</th></tr></thead><tbody>${SERV_PRONTO.map((s,i)=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td><td class="r cx-p ${S.calc.serv[i]!=null?'man':''}"><input data-spp="${i}" value="${fmt(servPrice(i))}" size="9"></td><td class="r cx-p"><input data-sq="${i}" value="${esc(qs[i]||'')}" size="7" inputmode="decimal"></td><td class="r" data-stt="${i}"></td></tr>`).join('')}<tr class="stage"><td colspan="4"><b>Total</b></td><td class="r"><b id="sptot"></b></td></tr></tbody></table></div>
+  <div class="bar" style="margin-top:10px"><button class="btn gold" data-act="cx-sporc">📋 Lançar no orçamento aberto</button><button class="btn" data-act="cx-spclear">Zerar quantidades</button><span class="mut">Fonte: ${esc(CREF.matSrc)} Valores para obras residenciais comuns, sem projeto, licenças ou itens especiais.</span></div></div>`;
+  toolRedraw=()=>{let T=0;SERV_PRONTO.forEach((s,i)=>{const q=num((S.calc.tools.sq||{})[i]),t=q*servPrice(i);T+=t;const c=$(`[data-stt="${i}"]`);if(c)c.textContent=q?fmt(t):''});$('#sptot').textContent=money(T)};toolRedraw();
+}
+CSEC.pronto=cxPronto;
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.sq!=null){(S.calc.tools.sq=S.calc.tools.sq||{})[el.dataset.sq]=el.value;save();toolRedraw&&toolRedraw()}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.spp!=null){const v=evalExpr(el.value);if(!el.value.trim())delete S.calc.serv[el.dataset.spp];else if(isFinite(v)&&v>=0)S.calc.serv[el.dataset.spp]=v;save();cxPronto()}});
+CSEC_ACT['cx-sporc']=()=>{const rows=SERV_PRONTO.map((s,i)=>({n:s[0],u:s[1],q:num((S.calc.tools.sq||{})[i]),p:servPrice(i)})).filter(r=>r.q>0);if(!rows.length)return toast('Informe a quantidade de pelo menos um serviço.');addAvulsos(rows,'Serviços (preço de serviço pronto)',.45,'est');toast(`${rows.length} serviço(s) lançados no orçamento "${B().name}" (divisão M.O./material estimada em 45/55%).`)};
+CSEC_ACT['cx-spclear']=()=>{S.calc.tools.sq={};save();cxPronto()};
+
+/* ---------- reforma: parcela e o que dá pra fazer ---------- */
+function price(v,i,n){return i?v*i/(1-Math.pow(1+i,-n)):v/n}
+const PACOTES=[['Pintura interna completa (casa de 60 m², ≈180 m² de parede)',[[12,180]]],['Troca de piso por porcelanato (40 m²)',[[7,40],[6,40]]],['Reforma completa de banheiro',[[29,1]]],['Reforma de cozinha com bancada',[[30,1]]],['Troca de telhas (70 m²)',[[18,70]]],['Impermeabilização de laje (50 m²)',[[19,50]]],['Forro de PVC na casa toda (50 m²)',[[14,50]]],['Acessibilidade: rampa (6 m²) + barras e banheiro adaptado',[[34,6],[35,4]]],['Energia solar 3 kWp',[[36,3]]],['Muro de 20 m',[[31,20]]],['Calçada / garagem em concreto (30 m²)',[[32,30]]],['Trocar 4 janelas (1,5 m² cada)',[[28,6]]],['Novo quarto de 12 m² (pelo CUB R1-B)',null]];
+function pacoteCusto(p){if(!p[1])return 12*cubOf(S.calc.uf,'R1B').v;return p[1].reduce((a,[i,q])=>a+servPrice(i)*q,0)}
+function cxReforma(){
+  $('#cxbody').innerHTML=`<div class="two"><div><div class="card"><h2>🏡 Quanto fica a parcela?</h2><div class="grid"><label>Valor a financiar (R$)${tin('rfv','30000')}</label><label>Juros ao mês (%)${tin('rfi','0,99')}</label><label>Prazo (meses)${tin('rfn','60')}</label><label>Sistema${tsel('rfs',[['price','Price (parcelas iguais)'],['sac','SAC (parcelas decrescentes)']],'price')}</label></div><div id="rfout" style="margin-top:10px"></div></div>
+  <div class="card"><h2>💰 Quanto posso pegar com a parcela que cabe no bolso?</h2><div class="grid"><label>Parcela máxima (R$/mês)${tin('rfp','700')}</label><label>Renda familiar (R$/mês)${tin('rfr','4000')}</label></div><div id="rfout2" style="margin-top:10px"></div></div>
+  <div class="card mut"><b>Reforma Casa Brasil (Caixa)</b>: pelas regras divulgadas em jun/2026, renda familiar de até R$ 13 mil, crédito de até R$ 50 mil, prazo de até 72 meses e juros abaixo de 1% ao mês, para material, projeto, assistência técnica e mão de obra (pintura, piso, novos cômodos, portas e janelas, energia solar, acessibilidade). Confirme as condições atuais em <a href="https://www.caixa.gov.br/reformacasabrasil" target="_blank" rel="noopener">caixa.gov.br/reformacasabrasil</a>.</div></div>
+  <div class="card"><div class="bar"><h2 style="margin:0;flex:1">🛠 O que dá pra fazer com o valor?</h2>${ufSel()}</div><div id="rfpac"></div></div></div>`;
+  toolRedraw=()=>{
+    const V=num(T_('rfv','30000')),i=num(T_('rfi','0,99'))/100,n=Math.max(1,Math.round(num(T_('rfn','60')))),sac=T_('rfs','price')==='sac';
+    let p1,pn,tot;if(sac){const a=V/n;p1=a+V*i;pn=a+a*i;tot=V+i*a*n*(n+1)/2}else{p1=pn=price(V,i,n);tot=p1*n}
+    $('#rfout').innerHTML=`<div class="kpis"><div><small>${sac?'1ª parcela':'Parcela'}</small><b>${money(p1)}</b></div>${sac?`<div><small>Última parcela</small><b>${money(pn)}</b></div>`:''}<div><small>Total pago</small><b>${money(tot)}</b></div><div><small>Juros no total</small><b>${money(tot-V)}</b></div><div><small>Juros ao ano</small><b>${fmt((Math.pow(1+i,12)-1)*100,2)}%</b></div></div>`;
+    const P=num(T_('rfp','700')),R=num(T_('rfr','4000')),Vmax=i?P*(1-Math.pow(1+i,-n))/i:P*n;
+    $('#rfout2').innerHTML=`<div class="kpis"><div><small>Valor possível em ${n} meses</small><b>${money(Vmax)}</b></div><div><small>Comprometimento da renda</small><b>${R?fmt(P/R*100,1)+'%':'-'}</b></div></div>${R&&P/R>.3?'<p class="warn">A parcela passa de 30% da renda: bancos costumam recusar ou reduzir o valor.</p>':''}`;
+    const budget=Math.max(V,0);let rest=budget;const L=PACOTES.map(p=>({n:p[0],c:pacoteCusto(p)})).sort((a,b)=>a.c-b.c);
+    const pick=new Set();for(const x of L){if(x.c<=rest){pick.add(x.n);rest-=x.c}}
+    $('#rfpac').innerHTML=`<p>Com <b>${money(budget)}</b> em ${esc(UFNOME[S.calc.uf])} (preços de serviço pronto):</p><div class="tw"><table><thead><tr><th>Obra</th><th class="r">Custo estimado</th><th>Cabe sozinha?</th><th>Combinação sugerida</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.n)}</td><td class="r">${money(x.c)}</td><td>${x.c<=budget?'✔ sim':'✘ não'}</td><td>${pick.has(x.n)?'✔':''}</td></tr>`).join('')}</tbody></table></div><p class="mut">Combinação: soma das obras mais baratas que cabem no valor (sobra ${money(rest)}). Ajuste os preços em “Serviço pronto”.</p>`;
+  };toolRedraw();
+}
+CSEC.reforma=cxReforma;
+
+/* ---------- mão de obra: encargos, desoneração, homem-hora ---------- */
+const REGIMES={nao:['Não desonerado (INSS 20% sobre a folha)',.20,0],t26:['Transição 2026 (INSS 10% + CPRB 2,7% da receita)',.10,2.7],des:['Desonerado integral (INSS 0% + CPRB 4,5%) — regra até 2024',0,4.5]};
+const MO_PROD=[['Alvenaria de bloco cerâmico','m²',[['Pedreiro',.75],['Servente / ajudante',.45]]],['Chapisco','m²',[['Pedreiro',.1],['Servente / ajudante',.1]]],['Reboco / massa única','m²',[['Pedreiro',.6],['Servente / ajudante',.6]]],['Contrapiso','m²',[['Pedreiro',.35],['Servente / ajudante',.35]]],['Piso cerâmico','m²',[['Azulejista / ladrilheiro',.5],['Servente / ajudante',.25]]],['Porcelanato','m²',[['Azulejista / ladrilheiro',.7],['Servente / ajudante',.35]]],['Pintura (massa + 2 demãos)','m²',[['Pintor',.45],['Servente / ajudante',.1]]],['Forro de PVC','m²',[['Gesseiro / drywall',.4],['Servente / ajudante',.2]]],['Telhado cerâmico (estrutura + telha)','m²',[['Carpinteiro',.6],['Servente / ajudante',.6]]],['Forma de madeira','m²',[['Carpinteiro',1],['Servente / ajudante',.3]]],['Armação de aço','kg',[['Armador',.08],['Servente / ajudante',.02]]],['Concreto (preparo e lançamento manual)','m³',[['Pedreiro',1.5],['Servente / ajudante',6]]],['Ponto elétrico','un',[['Eletricista',1.2],['Servente / ajudante',.6]]],['Ponto hidráulico','un',[['Encanador / bombeiro hidráulico',1.8],['Servente / ajudante',.9]]]];
+function encargos(reg,hor){
+  const T=S.calc.tools,inss=REGIMES[reg][1],A=num(T.encA,hor?'16,8':'16,8')/100+inss,B_=num(T[hor?'encBh':'encBm'],hor?'45':'18')/100,C=num(T[hor?'encCh':'encCm'],hor?'15,6':'9,6')/100;
+  return A+B_+C+A*B_;
+}
+function hh(prof,reg){
+  const T=S.calc.tools,hor=T_('mohor','h')==='h',sal=num(T['sal_'+prof],SALBASE[prof]||2500),hrs=num(T_('mohrs','220'),220),comp=num(T_('mocomp','6,50'),0);
+  const base=sal/hrs,e=encargos(reg,hor);return {base,e,custo:base*(1+e)+comp,comp};
+}
+function cxMO(){
+  const profs=Object.keys(SALBASE),p=T_('moprof','Pedreiro');
+  $('#cxbody').innerHTML=`<div class="two"><div><div class="card"><h2>👷 Custo da mão de obra com encargos (homem-hora)</h2><div class="grid"><label>Profissional${tsel('moprof',profs.map(x=>[x,x]),'Pedreiro')}</label><label>Salário mensal (R$)<input data-sal="${esc(p)}" value="${esc(S.calc.tools['sal_'+p]!=null?S.calc.tools['sal_'+p]:fmt(SALBASE[p]))}" inputmode="decimal"></label><label>Horas por mês${tin('mohrs','220')}</label><label>Tipo de contrato${tsel('mohor',[['h','Horista (obra)'],['m','Mensalista']],'h')}</label><label>Regime da empresa${tsel('moreg',Object.entries(REGIMES).map(([k,v])=>[k,v[0]]),'t26')}</label><label>Custos complementares (R$/h)${tin('mocomp','6,50')}<span class="mut">alimentação, transporte, EPI, ferramentas, exames, seguro</span></label></div><div id="moout" style="margin-top:10px"></div></div>
+  <div class="card"><h2>Quanto custa a mão de obra de um serviço</h2><div class="grid"><label>Serviço${tsel('mosv',MO_PROD.map((s,i)=>[i,s[0]+' ('+s[1]+')']),'0')}</label><label>Quantidade${tin('mosq','50')}</label></div><div id="mosvout" style="margin-top:10px"></div><p class="mut">Produtividades (horas por unidade) de referência aproximada; para orçamento oficial use a composição SINAPI.</p></div></div>
+  <div><div class="card"><h2>Encargos sociais (editáveis)</h2><div class="grid"><label>Grupo A sem INSS (%)${tin('encA','16,8')}<span class="mut">SESI/SESC, SENAI, INCRA, SEBRAE, salário-educação, RAT, FGTS</span></label><label>Grupo B horista (%)${tin('encBh','45')}<span class="mut">DSR, feriados, férias + 1/3, 13º, faltas, auxílio-enfermidade</span></label><label>Grupo C horista (%)${tin('encCh','15,6')}<span class="mut">aviso prévio, multa do FGTS, indenizações</span></label><label>Grupo B mensalista (%)${tin('encBm','18')}</label><label>Grupo C mensalista (%)${tin('encCm','9,6')}</label></div><div id="moenc" style="margin-top:10px"></div>
+  <p class="mut">Total = A + B + C + A×B (grupo D, incidência de A sobre B). Com os padrões, o total fica perto dos percentuais da SINAPI (≈114% horista não desonerado e ≈85% desonerado). <b>Folha desonerada:</b> a empresa troca parte do INSS patronal de 20% pela CPRB sobre a receita bruta. Pela Lei 14.973/2024, em 2026 vale INSS de 10% na folha + CPRB reduzida (2,7% para a construção civil); em 2027 a CPRB cai mais e em 2028 acaba. A CPRB entra no BDI (aba BDI e Impostos), não no custo da hora.</p></div></div></div>`;
+  toolRedraw=()=>{
+    const p=T_('moprof','Pedreiro'),reg=T_('moreg','t26'),r=hh(p,reg),hor=T_('mohor','h')==='h';
+    $('#moout').innerHTML=`<div class="kpis"><div><small>Salário-hora</small><b>${money(r.base)}</b></div><div><small>Encargos sociais</small><b>${fmt(r.e*100,2)}%</b></div><div><small>Homem-hora (com encargos e complementares)</small><b>${money(r.custo)}</b></div><div><small>Custo do dia (8,8 h)</small><b>${money(r.custo*8.8)}</b></div><div><small>Custo do mês para a empresa</small><b>${money(r.custo*num(T_('mohrs','220'),220))}</b></div></div>
+    <div class="tw" style="margin-top:8px"><table><thead><tr><th>Regime</th><th class="r">Encargos</th><th class="r">Homem-hora</th><th class="r">CPRB sobre a receita</th></tr></thead><tbody>${Object.entries(REGIMES).map(([k,v])=>{const x=hh(p,k);return `<tr class="${k===reg?'cur':''}"><td>${esc(v[0])}</td><td class="r">${fmt(x.e*100,2)}%</td><td class="r">${money(x.custo)}</td><td class="r">${fmt(v[2],1)}%</td></tr>`}).join('')}</tbody></table></div>`;
+    $('#moenc').innerHTML=`<div class="kpis">${Object.entries(REGIMES).map(([k,v])=>`<div><small>${esc(v[0].split(' (')[0])} · ${hor?'horista':'mensalista'}</small><b>${fmt(encargos(k,hor)*100,2)}%</b></div>`).join('')}</div>`;
+    const s=MO_PROD[+T_('mosv','0')]||MO_PROD[0],q=num(T_('mosq','50'));let tot=0;
+    const rows=s[2].map(([pf,h])=>{const x=hh(pf,reg);const t=x.custo*h*q;tot+=t;return `<tr><td>${esc(pf)}</td><td class="r">${fmt(h,2)} h/${esc(s[1])}</td><td class="r">${fmt(h*q,1)} h</td><td class="r">${money(x.custo)}</td><td class="r">${money(t)}</td></tr>`}).join('');
+    $('#mosvout').innerHTML=`<div class="tw"><table><thead><tr><th>Profissional</th><th class="r">Produtividade</th><th class="r">Horas</th><th class="r">Homem-hora</th><th class="r">Total</th></tr></thead><tbody>${rows}<tr class="stage"><td colspan="4">Mão de obra de ${fmt(q,2)} ${esc(s[1])} (${fmt(tot/(q||1))} por ${esc(s[1])})</td><td class="r"><b>${money(tot)}</b></td></tr></tbody></table></div><p class="mut">Prazo com 1 equipe: ≈ ${fmt(Math.max(...s[2].map(x=>x[1]))*q/8.8,1)} dias úteis.</p>`;
+  };toolRedraw();
+}
+CSEC.mo=cxMO;
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.sal!=null){S.calc.tools['sal_'+el.dataset.sal]=el.value;save();toolRedraw&&toolRedraw()}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.tk==='moprof'&&calcSec==='mo')cxMO()});
+
+/* ---------- diárias por estado ---------- */
+const diaria=(prof,uf)=>{const o=S.calc.dia[uf+'|'+prof];if(o!=null)return o;const b=(S.calc.dia['BR|'+prof]!=null?S.calc.dia['BR|'+prof]:(DIARIA.find(x=>x[0]===prof)||[0,0])[1]);return Math.round(b*ufFactor(uf)/5)*5};
+function cxDia(){
+  const vw=T_('diavw','uf'),uf=S.calc.uf,prof=T_('diaprof','Pedreiro');
+  const head=`<div class="warn">Diárias de referência: média nacional de mercado (dez/2026, estimativa) × fator do estado (SINAPI/IBGE). Variam muito por cidade, experiência e se o profissional fornece ferramentas. Digite os valores da sua região: ficam salvos e laranja.</div><div class="bar"><div class="seg">${[['uf','Por estado'],['prof','Por profissional (27 estados)']].map(([k,l])=>`<button class="${vw===k?'on':''}" data-act="cx-diavw" data-v="${k}">${l}</button>`).join('')}</div>${vw==='uf'?ufSel():`<label class="chk">Profissional ${tsel('diaprof',DIARIA.map(d=>[d[0],d[0]]),'Pedreiro').replace('<select','<select data-full')}</label>`}<span style="flex:1"></span><button class="btn" data-act="cx-diaxls">⬇ Excel (todos os estados)</button></div>`;
+  const cell=(p,u)=>`<td class="r cx-p ${S.calc.dia[u+'|'+p]!=null?'man':''}"><input data-dia="${esc(u+'|'+p)}" value="${fmt(diaria(p,u))}" size="7"></td>`;
+  const body=vw==='uf'?`<div class="tw"><table><thead><tr><th>Profissional</th><th class="r">Diária (${esc(uf)})</th><th class="r">Hora (8,8 h)</th><th class="r">Semana (5,5 dias)</th><th class="r">Mês (22 dias)</th><th class="r">Homem-hora CLT c/ encargos*</th></tr></thead><tbody>${DIARIA.map(([p])=>{const d=diaria(p,uf);return `<tr><td>${esc(p)}</td>${cell(p,uf)}<td class="r">${fmt(d/8.8)}</td><td class="r">${fmt(d*5.5)}</td><td class="r">${fmt(d*22)}</td><td class="r mut">${money(hh(p,T_('moreg','t26')).custo)}</td></tr>`}).join('')}</tbody></table></div><p class="mut">* Comparação com o custo de um empregado registrado (aba Mão de obra, salário de referência ${esc('nacional')}). Diarista autônomo não tem encargos da empresa, mas a contratação recorrente pode gerar vínculo.</p>`
+   :`<div class="tw"><table><thead><tr><th>Estado</th><th class="r">Diária de ${esc(prof)}</th><th class="r">Hora</th><th class="r">Mês (22 dias)</th></tr></thead><tbody>${UFS.map(u=>`<tr class="${u===uf?'cur':''}"><td><b>${u}</b> ${esc(UFNOME[u])}</td>${cell(prof,u)}<td class="r">${fmt(diaria(prof,u)/8.8)}</td><td class="r">${fmt(diaria(prof,u)*22)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#cxbody').innerHTML=head+body;toolRedraw=null;
+}
+CSEC.dia=cxDia;
+CSEC_ACT['cx-diavw']=t=>{setT('diavw',t.dataset.v);cxDia()};
+CSEC_ACT['cx-diaxls']=()=>{const H=v=>({v,s:1}),rows=[['Profissional',...UFS].map(H)];DIARIA.forEach(([p])=>rows.push([p,...UFS.map(u=>diaria(p,u))]));download('diarias-por-estado.xlsx',buildXLSX([{name:'Diárias',widths:[32,...UFS.map(()=>8)],rows}]))};
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.dia){const v=evalExpr(el.value);if(!el.value.trim())delete S.calc.dia[el.dataset.dia];else if(isFinite(v)&&v>=0)S.calc.dia[el.dataset.dia]=v;save();cxDia()}});
+
+/* ---------- orçamento pelo CUB ---------- */
+const CUB_AREAS=[['Área privativa coberta (padrão)',1],['Garagem coberta',.75],['Varanda / sacada',.75],['Área de serviço descoberta',.5],['Terraço / área descoberta',.5],['Quintal, calçadas e jardins',.2],['Barrilete / casa de máquinas / caixa d’água',.6]];
+const CUB_EXTRA=[['Fundações especiais',5],['Projetos, aprovações e taxas',5],['Instalações especiais (elevador, solar, piscina)',0],['Muro e urbanização',3],['Administração e lucro (BDI)',20]];
+const CUB_ETAPAS=[['Serviços preliminares',3],['Infraestrutura / fundações',6],['Estrutura (supraestrutura)',16],['Alvenaria e vedações',9],['Cobertura e impermeabilização',7],['Instalações elétricas',6],['Instalações hidrossanitárias',7],['Esquadrias e vidros',9],['Revestimentos de parede e teto',11],['Pisos',9],['Pintura',6],['Louças, metais e acabamentos',7],['Limpeza e entrega',4]];
+function cxCUB(){
+  const uf=S.calc.uf,pd=T_('cubp','R1N'),c=cubOf(uf,pd);
+  $('#cxbody').innerHTML=`<div class="two"><div><div class="card"><div class="bar"><h2 style="margin:0;flex:1">🏢 Orçamento rápido pelo CUB</h2>${ufSel()}</div><div class="grid"><label>Padrão (NBR 12721)${tsel('cubp',Object.entries(CUB_PAD),'R1N').replace('<select','<select data-full')}</label><label>CUB/m² (R$)<input id="cubv" value="${fmt(c.v)}" inputmode="decimal"><span class="mut">${esc(c.src)}${c.est?' — confira no Sinduscon do estado':''}</span></label></div>
+  <h3 style="font-size:13px;margin:12px 0 6px">Áreas da obra (coeficientes de equivalência editáveis)</h3><div class="tw"><table><thead><tr><th>Ambiente</th><th class="r">Área (m²)</th><th class="r">Coeficiente</th></tr></thead><tbody>${CUB_AREAS.map(([n,k],i)=>`<tr><td>${esc(n)}</td><td class="r cx-p">${tin('cuba'+i,i?'0':'100','size="7"')}</td><td class="r cx-p">${tin('cubk'+i,fmt(k),'size="5"')}</td></tr>`).join('')}</tbody></table></div>
+  <h3 style="font-size:13px;margin:12px 0 6px">O que o CUB não inclui (% sobre o custo)</h3><div class="grid">${CUB_EXTRA.map(([n,p],i)=>`<label>${esc(n)}${tin('cubx'+i,fmt(p,0))}</label>`).join('')}</div></div></div>
+  <div><div class="card"><h2>Resultado</h2><div id="cubout"></div><div class="bar" style="margin-top:10px"><button class="btn gold" data-act="cx-cuborc">📋 Lançar etapas no orçamento aberto</button></div><p class="mut">O CUB (Lei 4.591/64, NBR 12721) é o custo por m² de projetos-padrão; não inclui terreno, fundações especiais, elevadores, projetos, taxas, remuneração do construtor nem itens de luxo. Serve para estimativa inicial e para a regularização da obra (CNO/SERO).</p></div></div></div>`;
+  toolRedraw=()=>{
+    const cv=num($('#cubv').value,c.v);let Aeq=0,Ar=0;CUB_AREAS.forEach((x,i)=>{const a=num(T_('cuba'+i,i?'0':'100')),k=num(T_('cubk'+i,fmt(x[1])));Ar+=a;Aeq+=a*k});
+    const base=Aeq*cv,ex=CUB_EXTRA.reduce((s,x,i)=>s+num(T_('cubx'+i,fmt(x[1],0))),0),tot=base*(1+ex/100);
+    S.calc.tools._cub={tot,base};
+    $('#cubout').innerHTML=`<div class="kpis"><div><small>Área real</small><b>${fmt(Ar)} m²</b></div><div><small>Área equivalente</small><b>${fmt(Aeq)} m²</b></div><div><small>Custo pelo CUB</small><b>${money(base)}</b></div><div><small>Total com extras (+${fmt(ex,1)}%)</small><b>${money(tot)}</b></div><div><small>Por m² real</small><b>${money(Ar?tot/Ar:0)}</b></div></div>
+    <div class="tw" style="margin-top:8px"><table><thead><tr><th>Etapa (distribuição típica)</th><th class="r">%</th><th class="r">Valor</th></tr></thead><tbody>${CUB_ETAPAS.map(([n,p])=>`<tr><td>${esc(n)}</td><td class="r">${p}%</td><td class="r">${money(base*p/100)}</td></tr>`).join('')}${CUB_EXTRA.map((x,i)=>{const p=num(T_('cubx'+i,fmt(x[1],0)));return p?`<tr><td>${esc(x[0])}</td><td class="r">+${fmt(p,1)}%</td><td class="r">${money(base*p/100)}</td></tr>`:''}).join('')}</tbody></table></div>`;
+  };toolRedraw();
+}
+CSEC.cub=cxCUB;
+document.addEventListener('change',e=>{if(e.target.id==='cubv'){const v=evalExpr(e.target.value);const k=S.calc.uf+T_('cubp','R1N');if(isFinite(v)&&v>0)S.calc.cub[k]=v;else delete S.calc.cub[k];save();cxCUB()}});
+CSEC_ACT['cx-cuborc']=()=>{const c=S.calc.tools._cub;if(!c||!c.base)return toast('Informe as áreas.');const rows=CUB_ETAPAS.map(([n,p])=>({n:n+' (estimativa CUB)',u:'vb',q:1,p:round2(c.base*p/100)}));CUB_EXTRA.forEach((x,i)=>{const p=num(T_('cubx'+i,fmt(x[1],0)));if(p&&!/BDI/.test(x[0]))rows.push({n:x[0],u:'vb',q:1,p:round2(c.base*p/100)})});addAvulsos(rows,'Estimativa pelo CUB',.4,'est');toast('Etapas lançadas no orçamento "'+B().name+'". O BDI é aplicado pela aba BDI e Impostos.')};
+
+/* ---------- CNO da obra ---------- */
+const CNO_F=[['nome','Nome / identificação da obra'],['resp','Responsável (proprietário, dono da obra ou empresa)'],['doc','CPF / CNPJ do responsável'],['end','Endereço completo da obra'],['cep','CEP'],['mat','Matrícula do imóvel / inscrição imobiliária'],['tipo','Tipo de obra (construção, acréscimo, reforma, demolição)'],['dest','Destinação (residencial unifamiliar, multifamiliar, comercial…)'],['area','Área total (m²)'],['areac','Área a construir / reformar (m²)'],['inicio','Data de início'],['alvara','Nº do alvará / licença'],['art','ART / RRT do responsável técnico'],['cno','Nº do CNO (depois de cadastrado)']];
+function cxCNO(){
+  const L=S.calc.cno,sel=Math.min(+T_('cnosel',0)||0,Math.max(0,L.length-1)),o=L[sel];
+  $('#cxbody').innerHTML=`<div class="two"><div><div class="card"><h2>🪪 CNO — Cadastro Nacional de Obras</h2><p>O CNO (Receita Federal) substituiu a matrícula CEI. É obrigatório para obras de construção civil e deve ser feito em até <b>30 dias do início</b> da obra, pelo responsável (pessoa física ou empresa).</p>
+  <ol><li>Junte os dados ao lado (ficha da obra).</li><li>Cadastre em <a href="https://www.gov.br/pt-br/servicos/inscrever-ou-atualizar-cadastro-de-obra-de-construcao-civil" target="_blank" rel="noopener">gov.br › Inscrever ou atualizar cadastro de obra</a> (conta gov.br prata ou ouro, ou e-CAC).</li><li>Durante a obra: empresas informam os trabalhadores no eSocial e a DCTFWeb vinculados ao CNO.</li><li>No fim: aferição no <a href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/manuais/manual-do-sero" target="_blank" rel="noopener">SERO</a> (Serviço Eletrônico para Aferição de Obras), pagamento do INSS devido e <a href="https://www.gov.br/pt-br/servicos/emitir-certidao-de-regularidade-fiscal-de-obra" target="_blank" rel="noopener">certidão de regularidade da obra</a> para averbar no cartório.</li></ol>
+  <p class="mut">Consulte também: <a href="https://www.gov.br/pt-br/servicos/consultar-cadastro-de-obra-de-construcao-civil" target="_blank" rel="noopener">consultar CNO</a>. A base do INSS da obra (IN RFB 2.021/2021) usa a área, o tipo e o VAU (valor por m² derivado do CUB): use a aba “Orçamento CUB” para estimar o custo.</p>
+  <h3 style="font-size:13px">Documentos que costumam ser pedidos</h3><ul class="mut"><li>Alvará / licença de construção e projeto aprovado</li><li>ART (CREA) ou RRT (CAU)</li><li>Matrícula ou documento de posse do imóvel</li><li>Contrato de empreitada, se houver</li><li>Notas fiscais de serviços e materiais (para a aferição)</li><li>Habite-se, no encerramento</li></ul></div></div>
+  <div><div class="card"><div class="bar"><h2 style="margin:0;flex:1">Ficha da obra</h2>${L.length?`<select id="cnosel">${L.map((x,i)=>`<option value="${i}" ${i===sel?'selected':''}>${esc(x.nome||'Obra '+(i+1))}</option>`).join('')}</select>`:''}<button class="btn" data-act="cx-cnonew">+ Nova ficha</button></div>
+  ${o?`<div class="grid">${CNO_F.map(([k,l])=>`<label class="${['end','resp'].includes(k)?'wide':''}">${esc(l)}<input data-cno="${k}" value="${esc(o[k]||'')}" ${k==='inicio'?'type="date"':''}></label>`).join('')}</div><div id="cnoprazo" style="margin-top:8px"></div><div class="bar" style="margin-top:10px"><button class="btn" data-act="cx-cnofill">Preencher com o orçamento aberto</button><button class="btn" data-act="cx-cnotxt">⬇ Baixar ficha (.txt)</button><button class="btn" data-act="cx-cnodel">Excluir ficha</button></div>`:'<p class="mut">Crie uma ficha para guardar os dados da obra e o número do CNO.</p>'}</div></div></div>`;
+  toolRedraw=null;cnoPrazo();
+}
+function cnoPrazo(){const o=S.calc.cno[+T_('cnosel',0)||0],b=$('#cnoprazo');if(!o||!b)return;if(!o.inicio){b.innerHTML='';return}const d=new Date(o.inicio+'T12:00:00');d.setDate(d.getDate()+30);const late=new Date()>d&&!o.cno;b.innerHTML=`<div class="${late?'warn':'ok'}">Prazo para o CNO: até <b>${d.toLocaleDateString('pt-BR')}</b>${o.cno?' · cadastrado: '+esc(o.cno):late?' · <b>prazo vencido</b>':''}.</div>`}
+CSEC.cno=cxCNO;
+CSEC_ACT['cx-cnonew']=()=>{S.calc.cno.push({nome:'Nova obra'});setT('cnosel',S.calc.cno.length-1);cxCNO()};
+CSEC_ACT['cx-cnodel']=async()=>{const i=+T_('cnosel',0)||0;if(await ask('Excluir esta ficha de CNO?','Excluir')){S.calc.cno.splice(i,1);setT('cnosel',0);cxCNO()}};
+CSEC_ACT['cx-cnofill']=()=>{const o=S.calc.cno[+T_('cnosel',0)||0],b=B();if(!o)return;const c=typeof clientOf==='function'?clientOf(b):null;Object.assign(o,{nome:o.nome&&o.nome!=='Nova obra'?o.nome:b.name,resp:o.resp||(c?c.name:b.client)||'',doc:o.doc||(c?c.doc:b.clientDoc)||'',end:o.end||b.place||''});save();cxCNO()};
+CSEC_ACT['cx-cnotxt']=()=>{const o=S.calc.cno[+T_('cnosel',0)||0];if(!o)return;download('ficha-cno-'+fileSafe(o.nome)+'.txt','FICHA DA OBRA PARA O CNO\r\n\r\n'+CNO_F.map(([k,l])=>l+': '+(o[k]||'')).join('\r\n')+'\r\n\r\nCadastro: https://www.gov.br/pt-br/servicos/inscrever-ou-atualizar-cadastro-de-obra-de-construcao-civil\r\n','text/plain')};
+document.addEventListener('change',e=>{const el=e.target;if(el.id==='cnosel'){setT('cnosel',+el.value);cxCNO()}else if(el.dataset&&el.dataset.cno){const o=S.calc.cno[+T_('cnosel',0)||0];if(o){o[el.dataset.cno]=el.value;save();if(el.dataset.cno==='nome'){const op=$(`#cnosel option[value="${+T_('cnosel',0)||0}"]`);if(op)op.textContent=el.value}cnoPrazo()}}});
+
+/* ---------- utilidades e medidas ---------- */
+function cxUtil(){
+  const T=(t,h,r)=>`<div class="card"><h2>${t}</h2><div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(l=>`<tr>${l.map((x,i)=>`<td class="${i?'r':''}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  $('#cxbody').innerHTML=`<div class="two"><div>
+  ${T('Pesos e volumes de referência',['Material','Valor'],[['Saco de cimento','50 kg ≈ 35,7 L (1.400 kg/m³)'],['Lata padrão','18 L'],['Carrinho de mão (padrão)','≈ 60 L (0,06 m³)'],['Areia seca / úmida','1.500 / 1.300 kg/m³ (inchamento até 30%)'],['Brita','1.400 a 1.500 kg/m³'],['Concreto simples / armado','2.400 / 2.500 kg/m³'],['Argamassa','≈ 2.000 kg/m³'],['Aço','7.850 kg/m³'],['Água','1.000 kg/m³'],['Madeira (pinus / eucalipto)','≈ 500 / 800 kg/m³'],['Alvenaria de bloco cerâmico (com reboco)','≈ 130 a 160 kg/m²'],['Telhado cerâmico (telha + madeira)','≈ 70 a 90 kg/m²']])}
+  ${T('Blocos e tijolos por m² (junta de 1 cm)',['Bloco','Peças/m²'],BLOCOPT.map(([k,n])=>{const b=BLOCOS[k],j=k==='cel'?.3:k==='eco'?.1:1;return [esc(n),fmt(1e4/((b[1]+j)*(b[2]+j)),1)]}))}
+  ${T('Peso do aço (CA-50 / CA-60)',['Bitola','kg/m','Barra de 12 m'],BITOLAS.map(([n,d])=>[n,fmt(kgm(d),3),fmt(kgm(d)*12,2)+' kg']))}
+  </div><div>
+  ${T('Alturas usuais de instalação (do piso acabado)',['Ponto','Altura'],[['Tomada baixa','0,30 m'],['Tomada média (bancadas)','1,10 a 1,20 m'],['Tomada alta / ar-condicionado','2,00 a 2,20 m'],['Interruptor','1,10 m (rota acessível: 0,60 a 1,00 m)'],['Chuveiro','2,10 a 2,20 m'],['Registro do chuveiro','1,10 m'],['Lavatório (borda)','0,80 a 0,85 m'],['Bancada de cozinha','0,90 m'],['Ponto da máquina de lavar','0,90 m (esgoto 0,60 m)'],['Saída de esgoto da bacia','0,25 a 0,30 m da parede acabada'],['Quadro de distribuição','1,50 m (centro)']])}
+  ${T('Medidas mínimas usuais',['Item','Medida'],[['Porta acessível (vão livre)','0,80 m'],['Corredor de rota acessível','0,90 m (até 4 m) a 1,20 m'],['Área de giro de cadeira de rodas','Ø 1,50 m'],['Pé-direito de sala e quarto','2,50 a 2,70 m (código de obras local)'],['Pé-direito de banheiro e cozinha','2,20 a 2,50 m'],['Escada: espelho / piso','16 a 18 cm / 28 a 32 cm (Blondel 63–65 cm)'],['Guarda-corpo','1,10 m, vãos ≤ 11 cm'],['Corrimão','0,92 m (e 0,70 m em rota acessível)'],['Rampa acessível','até 8,33% (1:12) com patamares de 1,20 m']])}
+  ${T('Prazos de cura e desforma (referência NBR 14931 / NBR 15696)',['Elemento','Prazo'],[['Faces laterais de vigas e pilares','3 dias'],['Fundo de lajes e vigas (mantendo escoras)','14 dias'],['Retirada total das escoras','21 a 28 dias'],['Cura úmida do concreto','mínimo 7 dias'],['Chapisco antes do emboço','3 dias'],['Emboço / reboco antes da pintura','28 dias (ou conforme o fabricante)'],['Contrapiso antes do piso','7 a 14 dias'],['Impermeabilização: teste de estanqueidade','72 horas']])}
+  ${T('Perdas médias usadas nas calculadoras',['Serviço','Perda'],CALCS.filter(c=>c.loss).map(c=>[esc(c.n),c.loss+'%']))}
+  </div></div>`;toolRedraw=null;
+}
+CSEC.util=cxUtil;
+
+/* ===== DIÁRIO DE OBRA (RDO) ===== */
+let diaObra=null,diaEnt=null;
+/* PDF simples em A4 retrato, com texto e fotos JPEG */
+function miniPDF(){
+  const W=595,H=842,M=40,pages=[],imgs=[];let c=null,y=0;
+  const E=s=>pdfClean(s).replace(/[\\()]/g,'\\$&');
+  const api={W,H,M,get y(){return y},set y(v){y=v},
+    page(){c=[];pages.push(c);y=M;return api},
+    need(h){if(!c||y+h>H-M)api.page();return api},
+    text(x,yy,s,o={}){const sz=o.size||9;let xx=x;if(o.align==='r')xx=x-textW(s,sz,o.bold);c.push(`${o.color||'0 0 0'} rg BT /${o.bold?'F2':'F1'} ${sz} Tf ${xx.toFixed(2)} ${(H-yy).toFixed(2)} Td (${E(s)}) Tj ET`);return api},
+    rect(x,yy,w,h,col){c.push(`${col} rg ${x} ${(H-yy-h).toFixed(2)} ${w} ${h.toFixed(2)} re f`);return api},
+    line(x1,yy,x2){c.push(`0.7 G 0.5 w ${x1} ${(H-yy).toFixed(2)} m ${x2} ${(H-yy).toFixed(2)} l S`);return api},
+    para(s,o={}){const sz=o.size||9,lh=sz*1.35,w=o.w||W-2*M,x=o.x||M;String(s||'').split(/\n/).forEach(ln=>wrap(ln,w,sz,o.bold).forEach(l=>{api.need(lh);y+=lh;api.text(x,y,l,o)}));return api},
+    h(s){api.need(30);y+=18;api.rect(M,y-12,W-2*M,17,'0.090 0.196 0.310');api.text(M+6,y+1,s,{bold:1,size:10,color:'1 1 1'});y+=8;return api},
+    kv(rows){rows.forEach(([k,v])=>{const l=wrap(String(v==null||v===''?'-':v),W-2*M-150,9);api.need(l.length*12+2);y+=12;api.text(M,y,k,{bold:1});l.forEach((t,i)=>{if(i)y+=12;api.text(M+150,y,t)})});y+=4;return api},
+    table(head,rows,ws){const x0=[M];ws.forEach((w,i)=>x0.push(x0[i]+w));const row=(r,b)=>{const L=r.map((s,i)=>wrap(String(s==null?'':s),ws[i]-6,8.5,b));const n=Math.max(...L.map(l=>l.length));api.need(n*11+6);if(b)api.rect(M,y+2,x0[x0.length-1]-M,n*11+4,'0.89 0.91 0.93');L.forEach((l,i)=>l.forEach((t,k)=>api.text(x0[i]+3,y+12+k*11,t,{size:8.5,bold:b})));y+=n*11+5;api.line(M,y,x0[x0.length-1])};row(head,1);rows.forEach(r=>row(r));y+=6;return api},
+    img(p,w){const h=w*p.h/p.w;api.need(h+6);imgs.push(p);const n=imgs.length;c.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${(H-y-h).toFixed(2)} cm /Im${n} Do Q`);y+=h+6;return api},
+    imgAt(p,x,yy,w){const h=w*p.h/p.w;imgs.push(p);const n=imgs.length;c.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${(H-yy-h).toFixed(2)} cm /Im${n} Do Q`);return h},
+    finish(footer){
+      pages.forEach((p,i)=>{c=p;api.line(M,H-28,W-M);api.text(W-M,H-16,`Página ${i+1} de ${pages.length}`,{size:7,align:'r'});api.text(M,H-16,footer||'',{size:7})});
+      const objs=['<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+      const kids=[],xo=[];imgs.forEach((p,i)=>{const bin=atob(p.data.split(',')[1]);objs.push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n${bin}\nendstream`);xo.push(`/Im${i+1} ${objs.length} 0 R`)});
+      const xr=xo.length?` /XObject << ${xo.join(' ')} >>`:'';
+      pages.forEach(p=>{const s=p.join('\n'),n=objs.length+1;kids.push(n+' 0 R');objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xr} >> /Contents ${n+1} 0 R >>`);objs.push(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`)});
+      objs[1]=`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+      let pdf='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];objs.forEach((o,i)=>{off.push(pdf.length);pdf+=`${i+1} 0 obj\n${o}\nendobj\n`});
+      const x=pdf.length;pdf+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+      const u=new Uint8Array(pdf.length);for(let i=0;i<pdf.length;i++)u[i]=pdf.charCodeAt(i)&255;return u;
+    }};
+  return api;
+}
+function pdfHeader(P,title,sub){
+  const co=company();P.page();P.rect(0,0,P.W,62,'0.090 0.196 0.310');
+  if(co.logo&&/^data:image\/jpeg;base64,/.test(co.logo.data)){const w=Math.min(90,co.logo.w*44/co.logo.h);P.imgAt(co.logo,P.W-P.M-w,9,w)}
+  P.text(P.M,26,title,{bold:1,size:15,color:'1 1 1'});P.text(P.M,44,sub||'',{size:9,color:'0.85 0.88 0.92'});P.text(P.M,56,[co.name,co.doc,co.phone].filter(Boolean).join(' · '),{size:8,color:'0.85 0.88 0.92'});P.y=80;
+}
+
+const CLIMA=[['sol','☀ Sol'],['nub','⛅ Nublado'],['chuva','🌧 Chuva'],['forte','⛈ Chuva forte']];
+const climaTxt=k=>(CLIMA.find(c=>c[0]===k)||['',''])[1].replace(/^\S+ /,'');
+const dObra=()=>S.diario.obras.find(o=>o.id===diaObra);
+const dEntries=id=>S.diario.entries.filter(e=>e.obra===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.n-a.n);
+const brDate=d=>d?d.split('-').reverse().join('/'):'-';
+function newObra(){const b=B(),o={id:uid(),name:b.name||'Nova obra',budgetId:b.id,addr:b.place||'',client:b.client||'',resp:company().resp||'',start:today(),prazo:'',contrato:'',art:''};S.diario.obras.push(o);return o}
+function vDiario(){
+  const O=S.diario.obras;if(O.length&&!dObra())diaObra=O[0].id;const o=dObra();
+  if(!o){$('#view').innerHTML=`<div class="card"><h2>📒 Diário de obra (RDO)</h2><p>Registre o dia a dia da obra: clima, equipe presente, serviços executados, materiais recebidos, ocorrências, visitas e fotos. Gere o relatório diário (RDO) em PDF para o cliente ou a fiscalização.</p><button class="btn pri" data-act="dio-new">+ Criar diário para "${esc(B().name)}"</button></div>`;return}
+  const L=dEntries(o.id),e=diaEnt&&S.diario.entries.find(x=>x.id===diaEnt);
+  const days=L.length,rain=L.filter(x=>x.cond==='imp'||x.cm==='forte'||x.ct==='forte').length,hd=L.reduce((a,x)=>a+(x.team||[]).reduce((s,t)=>s+(+t.q||0),0),0);
+  let prazo='';if(o.start&&+o.prazo){const s=new Date(o.start+'T12:00:00'),f=new Date(s);f.setDate(f.getDate()+ +o.prazo);const dec=Math.max(0,Math.round((new Date()-s)/864e5));prazo=`<div><small>Prazo</small><b>${dec} de ${o.prazo} dias (${fmt(Math.min(999,dec/o.prazo*100),0)}%)</b></div><div><small>Término previsto</small><b>${f.toLocaleDateString('pt-BR')}</b></div>`}
+  const last=L.find(x=>x.prog!=null&&x.prog!=='');
+  $('#view').innerHTML=`<div class="bar"><select id="dioSel" aria-label="Obra">${O.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="dio-new">+ Nova obra</button><button class="btn" data-act="dio-del">Excluir obra</button><span style="flex:1"></span><button class="btn pri" data-act="dent-new">+ Registro de hoje</button><button class="btn gold" data-act="dio-pdf">⬇ PDF do diário completo</button><button class="btn" data-act="dio-xls">⬇ Excel</button></div>
+  <details class="card" ${O.length===1&&!L.length?'open':''}><summary><b>Dados da obra</b> <span class="mut">${esc([o.client,o.addr].filter(Boolean).join(' · '))}</span></summary><div class="grid" style="margin-top:8px">${[['name','Obra'],['client','Contratante / cliente'],['addr','Endereço'],['resp','Responsável técnico'],['art','ART / RRT'],['contrato','Contrato / nº'],['start','Início','date'],['prazo','Prazo (dias corridos)','number']].map(([k,l,t])=>`<label>${l}<input data-dob="${k}" type="${t||'text'}" value="${esc(o[k]||'')}"></label>`).join('')}<label>Orçamento vinculado<select data-dob="budgetId"><option value="">—</option>${S.budgets.map(b=>`<option value="${b.id}" ${b.id===o.budgetId?'selected':''}>${esc(b.name||'Sem nome')}</option>`).join('')}</select></label></div></details>
+  <div class="kpis"><div><small>Dias registrados</small><b>${days}</b></div><div><small>Dias com chuva forte / impraticáveis</small><b>${rain}</b></div><div><small>Homens-dia</small><b>${hd}</b></div>${prazo}${last?`<div><small>Avanço físico informado</small><b>${esc(last.prog)}%</b></div>`:''}</div>
+  <div class="cx-grid"><aside class="card cx-list">${L.length?L.map(x=>`<button class="cx-item ${x.id===diaEnt?'on':''}" data-act="dent-open" data-eid="${x.id}"><span>${x.cond==='imp'?'⛔':'📄'}</span><span><b>RDO ${x.n} · ${brDate(x.date)}</b><br><span class="mut">${esc(climaTxt(x.cm))} · ${(x.team||[]).reduce((s,t)=>s+(+t.q||0),0)} pessoas${x.photos&&x.photos.length?' · 📷 '+x.photos.length:''}</span></span></button>`).join(''):'<p class="mut">Nenhum registro ainda.</p>'}</aside><section>${e?entForm(e):'<div class="card mut">Escolha um registro ou toque em “+ Registro de hoje”.</div>'}</section></div>`;
+}
+function entForm(e){
+  const team=e.team||[],profs=DIARIA.map(d=>d[0]);
+  const ta=(k,l,r=3)=>`<label class="wide">${l}<textarea data-den="${k}" rows="${r}">${esc(e[k]||'')}</textarea></label>`;
+  return `<div class="card"><div class="bar"><h2 style="margin:0;flex:1">RDO nº ${e.n} — ${brDate(e.date)}</h2><button class="btn gold" data-act="dent-pdf">⬇ PDF deste dia</button><button class="btn" data-act="dent-dup" title="Novo registro copiando equipe e equipamentos">Copiar para amanhã</button><button class="btn" data-act="dent-del">Excluir</button></div>
+  <div class="grid"><label>Data<input type="date" data-den="date" value="${esc(e.date||'')}"></label><label>Clima — manhã<select data-den="cm">${CLIMA.map(c=>`<option value="${c[0]}" ${e.cm===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></label><label>Clima — tarde<select data-den="ct">${CLIMA.map(c=>`<option value="${c[0]}" ${e.ct===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></label><label>Condição de trabalho<select data-den="cond"><option value="ok">Praticável</option><option value="parc" ${e.cond==='parc'?'selected':''}>Parcialmente praticável</option><option value="imp" ${e.cond==='imp'?'selected':''}>Impraticável</option></select></label><label>Horário<input data-den="hor" value="${esc(e.hor||'07:00 às 17:00')}"></label><label>Avanço físico acumulado (%)<input data-den="prog" value="${esc(e.prog||'')}" inputmode="decimal"></label></div>
+  <h3 style="font-size:13px;margin:12px 0 6px">Equipe presente (efetivo)</h3><div class="tw"><table><thead><tr><th>Função</th><th style="width:90px">Qtd.</th><th>Empresa (própria / terceiro)</th><th></th></tr></thead><tbody>${team.map((t,i)=>`<tr><td><input list="dprofs" data-dtm="${i}.f" value="${esc(t.f)}" style="width:100%"></td><td><input data-dtm="${i}.q" value="${esc(t.q)}" size="4" inputmode="numeric"></td><td><input data-dtm="${i}.e" value="${esc(t.e||'')}" style="width:100%"></td><td class="acts"><button data-act="dtm-del" data-k="${i}" title="Remover">✕</button></td></tr>`).join('')}</tbody></table></div><datalist id="dprofs">${profs.map(p=>`<option value="${esc(p)}">`).join('')}<option value="Engenheiro / arquiteto"><option value="Técnico de segurança"></datalist><div class="bar" style="margin-top:6px"><button class="btn sm" data-act="dtm-add">+ Função</button><span class="mut">Total: <b id="dtot">${team.reduce((s,t)=>s+(+t.q||0),0)}</b> pessoas</span></div>
+  <div class="grid" style="margin-top:10px">${ta('acts','Serviços executados no dia',4)}${ta('equip','Equipamentos em uso',2)}${ta('mats','Materiais recebidos (nota, fornecedor, quantidade)',2)}${ta('occ','Ocorrências (atrasos, acidentes, paralisações, problemas)',2)}${ta('vis','Visitas (cliente, fiscalização, projetistas)',2)}${ta('obs','Observações / pendências / solicitações',2)}<label>Responsável pelo registro<input data-den="by" value="${esc(e.by||userName||company().resp||'')}"></label></div>
+  <h3 style="font-size:13px;margin:12px 0 6px">Fotos (até 6)</h3><div class="dphotos">${(e.photos||[]).map((p,i)=>`<figure><img src="${p.data}" alt="Foto ${i+1}"><input data-dph="${i}" value="${esc(p.cap||'')}" placeholder="Legenda"><button class="btn sm" data-act="dph-del" data-k="${i}">Remover</button></figure>`).join('')}</div>${(e.photos||[]).length<6?`<p><input type="file" id="dphoto" accept="image/*" multiple></p>`:''}</div>`;
+}
+function curEnt(){return S.diario.entries.find(x=>x.id===diaEnt)}
+async function photoJPEG(file,max=1100){
+  const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);return {data:cv.toDataURL('image/jpeg',.72),w,h}}finally{URL.revokeObjectURL(url)}
+}
+function rdoPDF(P,o,e){
+  pdfHeader(P,'RELATÓRIO DIÁRIO DE OBRA',`RDO nº ${e.n} · ${brDate(e.date)} · ${o.name}`);
+  P.kv([['Obra',o.name],['Contratante',o.client],['Endereço',o.addr],['Responsável técnico',[o.resp,o.art].filter(Boolean).join(' · ')],['Contrato',o.contrato],['Data / horário',brDate(e.date)+' · '+(e.hor||'')],['Clima',`manhã: ${climaTxt(e.cm)} · tarde: ${climaTxt(e.ct)}`],['Condição',{ok:'Praticável',parc:'Parcialmente praticável',imp:'Impraticável'}[e.cond||'ok']],...(e.prog?[['Avanço físico acumulado',e.prog+'%']]:[])]);
+  const team=(e.team||[]).filter(t=>t.f||t.q);if(team.length){P.h('Equipe presente');P.table(['Função','Qtd.','Empresa'],team.map(t=>[t.f,t.q,t.e||'']),[260,60,195]);P.para('Total: '+team.reduce((s,t)=>s+(+t.q||0),0)+' pessoas',{bold:1})}
+  [['acts','Serviços executados'],['equip','Equipamentos'],['mats','Materiais recebidos'],['occ','Ocorrências'],['vis','Visitas'],['obs','Observações']].forEach(([k,t])=>{if((e[k]||'').trim()){P.h(t);P.para(e[k])}});
+  if((e.photos||[]).length){P.h('Registro fotográfico');const w=(P.W-2*P.M-12)/2;let col=0,rowH=0;e.photos.forEach(p=>{const h=w*p.h/p.w;if(col===0){P.need(h+20)}const x=P.M+col*(w+12),h2=P.imgAt(p,x,P.y,w);if(p.cap)P.text(x,P.y+h2+11,wrap(p.cap,w,8)[0],{size:8});rowH=Math.max(rowH,h2+16);col++;if(col===2){P.y+=rowH;col=0;rowH=0}});if(col)P.y+=rowH}
+  P.need(70);P.y+=40;P.line(P.M,P.y,P.M+220);P.line(P.W-P.M-220,P.y,P.W-P.M);P.text(P.M,P.y+12,'Responsável: '+(e.by||''),{size:8});P.text(P.W-P.M-220,P.y+12,'Contratante / fiscalização',{size:8});
+}
+document.addEventListener('click',async ev=>{
+  const t=ev.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!/^(dio|dent|dtm|dph)-/.test(a))return;ev.preventDefault();
+  const o=dObra(),e=curEnt();
+  if(a==='dio-new'){const n=newObra();diaObra=n.id;diaEnt=null;save();vDiario()}
+  else if(a==='dio-del'&&o){if(await ask(`Excluir o diário da obra "${o.name}" com ${dEntries(o.id).length} registro(s)?`,'Excluir')){S.diario.entries=S.diario.entries.filter(x=>x.obra!==o.id);S.diario.obras=S.diario.obras.filter(x=>x!==o);diaObra=null;diaEnt=null;save();vDiario()}}
+  else if(a==='dent-new'&&o){const L=dEntries(o.id),prev=L[0],n=L.reduce((m,x)=>Math.max(m,x.n),0)+1;const x={id:uid(),obra:o.id,n,date:today(),cm:'sol',ct:'sol',cond:'ok',hor:prev?prev.hor:'07:00 às 17:00',team:prev?JSON.parse(JSON.stringify(prev.team||[])):[{f:'Pedreiro',q:1,e:''},{f:'Servente / ajudante',q:1,e:''}],equip:prev?prev.equip:'',photos:[],by:''};S.diario.entries.push(x);diaEnt=x.id;save();vDiario()}
+  else if(a==='dent-open'){diaEnt=t.dataset.eid;vDiario()}
+  else if(a==='dent-dup'&&e){const n=dEntries(o.id).reduce((m,x)=>Math.max(m,x.n),0)+1,d=new Date((e.date||today())+'T12:00:00');d.setDate(d.getDate()+1);const x={...JSON.parse(JSON.stringify(e)),id:uid(),n,date:d.toISOString().slice(0,10),acts:'',mats:'',occ:'',vis:'',obs:'',photos:[]};S.diario.entries.push(x);diaEnt=x.id;save();vDiario()}
+  else if(a==='dent-del'&&e){if(await ask(`Excluir o RDO nº ${e.n} de ${brDate(e.date)}?`,'Excluir')){S.diario.entries=S.diario.entries.filter(x=>x!==e);diaEnt=null;save();vDiario()}}
+  else if(a==='dtm-add'&&e){(e.team=e.team||[]).push({f:'',q:1,e:''});save();vDiario()}
+  else if(a==='dtm-del'&&e){e.team.splice(+t.dataset.k,1);save();vDiario()}
+  else if(a==='dph-del'&&e){e.photos.splice(+t.dataset.k,1);save();vDiario()}
+  else if(a==='dent-pdf'&&e){const P=miniPDF();rdoPDF(P,o,e);download(`RDO-${e.n}-${e.date}-${fileSafe(o.name)}.pdf`,P.finish(o.name+' · RDO nº '+e.n),'application/pdf')}
+  else if(a==='dio-pdf'&&o){const L=dEntries(o.id).slice().reverse();if(!L.length)return toast('Nenhum registro para exportar.');const P=miniPDF();L.forEach(e=>rdoPDF(P,o,e));download(`diario-de-obra-${fileSafe(o.name)}.pdf`,P.finish('Diário de obra · '+o.name),'application/pdf')}
+  else if(a==='dio-xls'&&o){const H=v=>({v,s:1}),rows=[['RDO','Data','Clima manhã','Clima tarde','Condição','Efetivo','Equipe','Serviços executados','Materiais recebidos','Ocorrências','Visitas','Observações','Avanço %','Responsável'].map(H)];dEntries(o.id).slice().reverse().forEach(e=>rows.push([{v:e.n},brDate(e.date),climaTxt(e.cm),climaTxt(e.ct),{ok:'Praticável',parc:'Parcial',imp:'Impraticável'}[e.cond||'ok'],{v:(e.team||[]).reduce((s,t)=>s+(+t.q||0),0)},(e.team||[]).map(t=>t.q+' '+t.f).join(', '),e.acts||'',e.mats||'',e.occ||'',e.vis||'',e.obs||'',e.prog||'',e.by||'']));download(`diario-de-obra-${fileSafe(o.name)}.xlsx`,buildXLSX([{name:'Diário de obra',widths:[6,11,12,12,12,8,30,50,30,30,25,30,9,18],rows}]))}
+});
+document.addEventListener('change',async ev=>{
+  const el=ev.target,d=el.dataset||{};
+  if(el.id==='dioSel'){diaObra=el.value;diaEnt=null;return vDiario()}
+  if(d.dob){const o=dObra();o[d.dob]=el.value;save();if(d.dob==='name'||d.dob==='start'||d.dob==='prazo')vDiario();return}
+  if(d.den){const e=curEnt();e[d.den]=el.value;save();if(['date','cm','ct','cond','prog'].includes(d.den))vDiario();return}
+  if(d.dtm){const e=curEnt(),[i,k]=d.dtm.split('.');e.team[+i][k]=k==='q'?(+el.value||0):el.value;save();const tt=$('#dtot');if(tt)tt.textContent=e.team.reduce((s,t)=>s+(+t.q||0),0);return}
+  if(d.dph!=null){const e=curEnt();e.photos[+d.dph].cap=el.value;save();return}
+  if(el.id==='dphoto'&&el.files.length){const e=curEnt();e.photos=e.photos||[];for(const f of [...el.files].slice(0,6-e.photos.length)){try{e.photos.push(await photoJPEG(f))}catch(_){toast('Não foi possível ler '+f.name+' (use JPG, PNG ou WebP).')}}save();vDiario()}
+});
+
+/* ===== CÁLCULO ESTRUTURAL (pré-dimensionamento e estudo) ===== */
+let estSec='viga';
+const ES=(k,d)=>{const v=S.estr[k];return v==null?d:v};
+const ein=(k,d,attr='')=>`<input data-es="${k}" value="${esc(ES(k,d))}" inputmode="decimal" autocomplete="off" ${attr}>`;
+const esel=(k,o,d,full)=>`<select data-es="${k}" ${full?'data-esfull':''}>${o.map(([v,l])=>`<option value="${esc(v)}" ${String(ES(k,d))===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+const en=(k,d)=>{let v=evalExpr(String(ES(k,d)));if(!isFinite(v))v=evalExpr(String(d));return isFinite(v)?v:0};
+let estRedraw=null;
+const ESECS=[['viga','📏 Vigas (esforços e flecha)'],['flex','🧱 Viga de concreto armado'],['pilar','🏛 Pilar de concreto'],['laje','▤ Laje maciça'],['sapata','⏹ Sapata'],['perfil','🔩 Perfis metálicos (peso e propriedades)'],['vmet','🏗 Viga metálica'],['cargas','⚖ Cargas e combinações']];
+function vEstr(){
+  $('#view').innerHTML=`<div class="warn"><b>Ferramentas de pré-dimensionamento e estudo.</b> Os resultados ajudam a estimar seções, quantidades e custos, mas não substituem o projeto estrutural feito e assinado por engenheiro (ART) conforme as NBR 6118, 6120, 6122, 8800, 14762 e 7190.</div><div class="bar">${ESECS.map(([k,l])=>`<button class="btn ${estSec===k?'pri':''}" data-act="es-sec" data-sec="${k}">${l}</button>`).join('')}</div><div id="esbody"></div>`;
+  ({viga:esViga,flex:esFlex,pilar:esPilar,laje:esLaje,sapata:esSapata,perfil:esPerfil,vmet:esVmet,cargas:esCargas})[estSec]();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act="es-sec"]');if(t){estSec=t.dataset.sec;vEstr()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.es!=null&&el.tagName==='INPUT'){S.estr[el.dataset.es]=el.value;save();estRedraw&&estRedraw()}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.es!=null&&el.tagName==='SELECT'){S.estr[el.dataset.es]=el.value;save();if(el.dataset.esfull!=null)vEstr();else estRedraw&&estRedraw()}});
+const kp=(l,v)=>`<div><small>${esc(l)}</small><b>${v}</b></div>`;
+
+/* ---------- viga: reações, esforços, flecha ---------- */
+function beam(tipo,L,q,P,a){
+  /* retorna funções V(x), M(x), reações e valores máximos; E·I aplicado depois */
+  const n=200,xs=[...Array(n+1)].map((_,i)=>L*i/n);let V,M,R,defl;
+  a=Math.min(Math.max(a,0),L);const b=L-a;
+  if(tipo==='bi'){const RA=q*L/2+P*b/L,RB=q*L/2+P*a/L;R=[['Apoio A',RA],['Apoio B',RB]];V=x=>RA-q*x-(x>a?P:0);M=x=>RA*x-q*x*x/2-(x>a?P*(x-a):0);
+    defl=EI=>5*q*L**4/(384*EI)+(P?P*b*(L*L-b*b)**1.5/(9*Math.sqrt(3)*L*EI):0)}
+  else if(tipo==='bal'){R=[['Engaste (reação)',q*L+P],['Engaste (momento)',-(q*L*L/2+P*a)]];V=x=>q*(L-x)+(x<a?P:0);M=x=>-(q*(L-x)**2/2+(x<a?P*(a-x):0));defl=EI=>q*L**4/(8*EI)+P*a*a*(3*L-a)/(6*EI)}
+  else{const MA=q*L*L/12+P*a*b*b/(L*L),MB=q*L*L/12+P*a*a*b/(L*L),RA=q*L/2+P*b*b*(3*a+b)/L**3,RB=q*L/2+P*a*a*(a+3*b)/L**3;R=[['Apoio A',RA],['Apoio B',RB],['Momento no engaste A',-MA],['Momento no engaste B',-MB]];V=x=>RA-q*x-(x>a?P:0);M=x=>-MA+RA*x-q*x*x/2-(x>a?P*(x-a):0);defl=EI=>q*L**4/(384*EI)+(P?2*P*a**3*b*b/(3*EI*(3*a+b)**2):0)}
+  const Vs=xs.map(V),Ms=xs.map(M);
+  return {xs,Vs,Ms,R,Vmax:Math.max(...Vs.map(Math.abs)),Mpos:Math.max(0,...Ms),Mneg:Math.min(0,...Ms),defl};
+}
+function diag(xs,ys,L,title,unit,color,inv){
+  const W=520,H=120,pad=26,mx=Math.max(1e-9,...ys.map(Math.abs)),X=x=>pad+x/L*(W-2*pad),Y=y=>H/2-(inv?-1:1)*y/mx*(H/2-16);
+  const pts=xs.map((x,i)=>`${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ');
+  const iMax=ys.reduce((m,y,i)=>Math.abs(y)>Math.abs(ys[m])?i:m,0);
+  return `<figure class="esdiag"><figcaption>${title}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><line x1="${pad}" y1="${H/2}" x2="${W-pad}" y2="${H/2}" stroke="#8a96a3"/><polygon points="${X(0)},${H/2} ${pts} ${X(L)},${H/2}" fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="1.6"/><text x="${X(xs[iMax])}" y="${Y(ys[iMax])+(Y(ys[iMax])<H/2?-4:12)}" font-size="11" text-anchor="middle" fill="#17222d">${fmt(ys[iMax])} ${unit}</text></svg></figure>`;
+}
+function secProps(){
+  const t=ES('vsec','ret');
+  if(t==='ret'){const b=en('vb','15')/100,h=en('vh','40')/100,E=ES('vmat','conc')==='conc'?4760*Math.sqrt(en('vfck','25'))*.85*1e3:ES('vmat')==='mad'?12e6:200e6;return {E,I:b*h**3/12,W:b*h*h/6,txt:`${fmt(b*100,0)}x${fmt(h*100,0)} cm`}}
+  const p=perfilCalc();return {E:200e6,I:p.Ix*1e-8,W:p.Wx*1e-6,txt:p.nome};
+}
+function esViga(){
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Viga — esforços, reações e flecha</h2><div class="grid"><label>Tipo${esel('vtp',[['bi','Biapoiada'],['bal','Em balanço'],['eng','Biengastada']],'bi')}</label><label>Vão L (m)${ein('vL','4')}</label><label>Carga distribuída q (kN/m)${ein('vq','12')}</label><label>Carga concentrada P (kN)${ein('vP','0')}</label><label>Posição de P a partir de A (m)${ein('va','2')}</label><label>Material${esel('vmat',[['conc','Concreto'],['aco','Aço'],['mad','Madeira (E = 12 GPa)']],'conc')}</label><label>Seção${esel('vsec',[['ret','Retangular (b x h)'],['perf','Perfil da aba “Perfis metálicos”']],'ret')}</label><label>b (cm)${ein('vb','15')}</label><label>h (cm)${ein('vh','40')}</label><label>fck do concreto (MPa)${ein('vfck','25')}</label><label>Flecha limite L/${ein('vlim','250')}</label></div><p class="mut">Cargas características (sem majorar). 1 kN ≈ 102 kgf; 1 kN/m² ≈ 102 kgf/m². Peso próprio não incluído: some em q (concreto: 25 kN/m³ × b × h).</p></div><div class="card"><h2>Resultados</h2><div id="vout"></div></div></div>`;
+  estRedraw=()=>{
+    const L=Math.max(.1,en('vL','4')),q=en('vq','12'),P=en('vP','0'),a=en('va','2'),r=beam(ES('vtp','bi'),L,q,P,a),s=secProps(),f=r.defl(s.E*s.I)*1000,lim=L*1000/en('vlim','250');
+    const pp=ES('vsec','ret')==='ret'&&ES('vmat','conc')==='conc'?25*en('vb','15')/100*en('vh','40')/100:0;
+    $('#vout').innerHTML=`<div class="kpis">${r.R.map(([n,v])=>kp(n,fmt(v)+(/Momento/.test(n)?' kN·m':' kN'))).join('')}${kp('Momento máximo positivo',fmt(r.Mpos)+' kN·m')}${r.Mneg<0?kp('Momento negativo',fmt(r.Mneg)+' kN·m'):''}${kp('Cortante máximo',fmt(r.Vmax)+' kN')}${kp('Flecha imediata ('+s.txt+')',fmt(f,2)+' mm')}${kp('Limite L/'+fmt(en('vlim','250'),0),fmt(lim,2)+' mm '+(f<=lim?'✔':'✘'))}</div>${diag(r.xs,r.Vs,L,'Diagrama de esforço cortante (kN)','kN','#2f6fae')}${diag(r.xs,r.Ms,L,'Diagrama de momento fletor (kN·m) — positivo para baixo','kN·m','#c4553d',1)}${pp?`<p class="mut">Peso próprio desta seção de concreto: ${fmt(pp,2)} kN/m.</p>`:''}<p class="mut">Concreto: flecha com módulo secante e seção bruta (sem fissuração e fluência; a flecha diferida pode ser 2 a 3 vezes maior).</p>`;
+  };estRedraw();
+}
+
+/* ---------- flexão e cisalhamento em viga de concreto (NBR 6118, simplificado) ---------- */
+function flexao(Mk,b,h,dl,fck,fyk=500){
+  const Md=1.4*Mk,d=h-dl,fcd=fck/1.4*1000,fyd=fyk/1.15*1000; /* kN/m² */
+  const kmd=Md/(b*d*d*.85*fcd);const lim=.45;
+  const disc=1-2*kmd/.68*.85;/* bloco retangular: Md = .68 b x fcd (d - .4x) */
+  const A=.272*b*fcd,B=-.68*b*fcd*d,C=Md,del=B*B-4*A*C;
+  if(del<0)return {Md,erro:'Seção insuficiente: aumente a altura.'};
+  const x=(-B-Math.sqrt(del))/(2*A),xd=x/d,z=d-.4*x,As=Md/(z*fyd)*1e4,Asmin=.0015*b*h*1e4;
+  return {Md,d,x,xd,As,Asmin,Asf:Math.max(As,Asmin),dom:xd<=.259?'2':xd<=lim?'3 (dúctil, x/d ≤ 0,45)':'acima do limite de ductilidade (x/d > 0,45): use armadura dupla ou aumente h',ok:xd<=lim};
+}
+const barSug=As=>[8,10,12.5,16,20,25].map(d=>{const a=Math.PI*d*d/400,n=Math.max(2,Math.ceil(As/a-1e-9));return `${n} Ø ${String(d).replace('.',',')} (${fmt(n*a,2)} cm²)`}).join(' · ');
+function esFlex(){
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Viga de concreto armado — armadura</h2><div class="grid"><label>Momento característico Mk (kN·m)${ein('fMk','40')}</label><label>Cortante característico Vk (kN)${ein('fVk','50')}</label><label>Largura b (cm)${ein('fb','15')}</label><label>Altura h (cm)${ein('fh','40')}</label><label>d' (cobrimento + Ø/2) (cm)${ein('fdl','4')}</label><label>fck (MPa)${ein('ffck','25')}</label><label>Aço${esel('ffyk',[['500','CA-50'],['600','CA-60']],'500')}</label></div><p class="mut">γc = 1,4; γs = 1,15; γf = 1,4. Diagrama retangular (λ = 0,8; αc = 0,85), concreto até C50. Estribos pelo modelo I.</p></div><div class="card"><h2>Resultados</h2><div id="fout"></div></div></div>`;
+  estRedraw=()=>{
+    const b=en('fb','15')/100,h=en('fh','40')/100,dl=en('fdl','4')/100,fck=en('ffck','25'),r=flexao(en('fMk','40'),b,h,dl,fck,+ES('ffyk','500'));
+    const Vd=1.4*en('fVk','50'),d=h-dl,fcd=fck/1.4*1000,av2=1-fck/250,VRd2=.27*av2*fcd*b*d,fctd=.7*.3*Math.cbrt(fck*fck)/1.4*1000,Vc=.6*fctd*b*d,Vsw=Math.max(0,Vd-Vc),fywd=Math.min(435,500/1.15)*1000,asw=Vsw/(.9*d*fywd)*1e4,aswmin=.2*.3*Math.cbrt(fck*fck)/500*b*1e4;
+    const aw=Math.max(asw,aswmin),s5=Math.min(.2*100*Math.PI*.25*.25*2/aw/100*100,d*100*.6,30);
+    $('#fout').innerHTML=r.erro?`<div class="warn">${r.erro}</div>`:`<div class="kpis">${kp('Md',fmt(r.Md)+' kN·m')}${kp('Linha neutra x',fmt(r.x*100,2)+' cm (x/d = '+fmt(r.xd,3)+')')}${kp('Domínio',r.dom)}${kp('As calculada',fmt(r.As,2)+' cm²')}${kp('As mínima (0,15%)',fmt(r.Asmin,2)+' cm²')}${kp('As adotar',fmt(r.Asf,2)+' cm²')}</div>${r.ok?'':'<div class="warn">x/d acima de 0,45: aumente a altura ou use armadura dupla.</div>'}<p><b>Sugestões de barras:</b> ${barSug(r.Asf)}</p>
+    <h3 style="font-size:13px">Cisalhamento</h3><div class="kpis">${kp('Vd',fmt(Vd)+' kN')}${kp('VRd2 (bielas)',fmt(VRd2)+' kN '+(Vd<=VRd2?'✔':'✘ aumente a seção'))}${kp('Vc',fmt(Vc)+' kN')}${kp('Asw/s',fmt(aw,2)+' cm²/m')}${kp('Estribo Ø 5 (2 ramos)','a cada '+fmt(Math.floor(s5),0)+' cm')}</div>`;
+  };estRedraw();
+}
+
+/* ---------- pilar ---------- */
+function esPilar(){
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Pré-dimensionamento de pilar de concreto</h2><div class="grid"><label>Área de influência (m²)${ein('pA','12')}</label><label>Carga por m² por pavimento (kN/m²)${ein('pq','12')}<span class="mut">residencial ≈ 10 a 12; comercial ≈ 12 a 14</span></label><label>Nº de pavimentos acima (incl. cobertura)${ein('pn','2')}</label><label>Posição${esel('ppos',[['1.3','Pilar intermediário (α = 1,3)'],['1.5','Pilar de extremidade (α = 1,5)'],['1.8','Pilar de canto (α = 1,8)']],'1.3')}</label><label>fck (MPa)${ein('pfck','25')}</label><label>Taxa de armadura (%)${ein('prho','1')}</label><label>Lado b adotado (cm)${ein('pb','19')}</label></div><p class="mut">Método da área de influência: Nk = área × carga × pavimentos; Nd = 1,4 × α × Nk; Ac = Nd / (0,85·fcd + ρ·σs) com σs = 420 MPa.</p></div><div class="card"><h2>Resultados</h2><div id="pout"></div></div></div>`;
+  estRedraw=()=>{const Nk=en('pA','12')*en('pq','12')*en('pn','2'),a=+ES('ppos','1.3'),Nd=1.4*a*Nk,fcd=en('pfck','25')/1.4,rho=en('prho','1')/100,Ac=Nd/(.85*fcd*1000+rho*420000)*1e4,Acf=Math.max(Ac,360),b=Math.max(19,en('pb','19')),h=Math.max(b,Math.ceil(Acf/b/5)*5),As=rho*b*h,Asmin=Math.max(.004*b*h,.15*Nd/(500/1.15*1000)*1e4);
+   $('#pout').innerHTML=`<div class="kpis">${kp('Nk',fmt(Nk)+' kN ('+fmt(Nk/9.81,1)+' tf)')}${kp('Nd',fmt(Nd)+' kN')}${kp('Área de concreto necessária',fmt(Ac,0)+' cm²')}${kp('Seção sugerida',`${b} x ${h} cm (${b*h} cm²)`)}${kp('Armadura longitudinal',fmt(Math.max(As,Asmin),2)+' cm²')}</div><p><b>Barras:</b> ${barSug(Math.max(As,Asmin)).split(' · ').filter(s=>!/^2 /.test(s)).slice(0,4).join(' · ')} (mínimo 4 barras, Ø ≥ 10 mm). Estribos Ø 5 a cada ${Math.min(20,b,12*1)} cm (≤ 12 Ø long.).</p><p class="mut">NBR 6118: área mínima 360 cm², menor dimensão 19 cm (até 14 cm com γn adicional), ρ entre 0,4% e 4% (8% nas emendas).</p>`};estRedraw();
+}
+
+/* ---------- laje maciça (Marcus simplificado, 4 bordas apoiadas) ---------- */
+function esLaje(){
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Laje maciça — pré-dimensionamento</h2><div class="grid"><label>Menor vão lx (m)${ein('llx','4')}</label><label>Maior vão ly (m)${ein('lly','5')}</label><label>Uso${esel('luso',[['1.5','Residencial (1,5 kN/m²)'],['2','Escadas/corredores residenciais (2,5 kN/m²)'],['2.5','Escritórios (2,5 kN/m²)'],['3','Lojas (4 kN/m²)'],['0.5','Forro / cobertura sem acesso (0,5 kN/m²)']],'1.5')}</label><label>Revestimento + piso (kN/m²)${ein('lrev','1,2')}</label><label>Paredes sobre a laje (kN/m²)${ein('lpar','0')}</label><label>Espessura h (cm) — 0 = sugerir${ein('lh','0')}</label><label>fck (MPa)${ein('lfck','25')}</label></div></div><div class="card"><h2>Resultados</h2><div id="lout"></div></div></div>`;
+  estRedraw=()=>{let lx=en('llx','4'),ly=en('lly','5');if(lx>ly)[lx,ly]=[ly,lx];const lam=ly/lx,uso={1.5:1.5,2:2.5,2.5:2.5,3:4,0.5:.5}[ES('luso','1.5')]||1.5;
+   let h=en('lh','0')/100;if(!h)h=Math.max(.08,Math.ceil(lx/(lam>2?35:45)*100)/100);
+   const g=25*h+en('lrev','1,2')+en('lpar','0'),p=g+uso,pd=1.4*p,kx=lam>2?1:lam**4/(1+lam**4);
+   const mx=kx*pd*lx*lx/8,my=lam>2?0:(1-kx)*pd*ly*ly/8;const fx=flexao(mx/1.4,1,h,.025,en('lfck','25')),fy=my?flexao(my/1.4,1,h,.035,en('lfck','25')):null;
+   const asmin=.0015*h*1e4*(2/3);
+   $('#lout').innerHTML=`<div class="kpis">${kp('Tipo',lam>2?'armada em 1 direção (λ > 2)':'armada em 2 direções (λ = '+fmt(lam,2)+')')}${kp('Espessura',fmt(h*100,0)+' cm')}${kp('Peso próprio',fmt(25*h,2)+' kN/m²')}${kp('Carga total p',fmt(p,2)+' kN/m² ('+fmt(p*102,0)+' kgf/m²)')}${kp('Md em x',fmt(mx,2)+' kN·m/m')}${my?kp('Md em y',fmt(my,2)+' kN·m/m'):''}${kp('As em x',fmt(Math.max(fx.As||0,asmin),2)+' cm²/m')}${fy?kp('As em y',fmt(Math.max(fy.As||0,asmin),2)+' cm²/m'):kp('As de distribuição',fmt(Math.max(.9,asmin*.6),2)+' cm²/m')}${kp('Concreto',fmt(lx*ly*h,2)+' m³')}</div><p><b>Malha sugerida em x:</b> Ø ${[5,6.3,8,10].map(d=>{const a=Math.PI*d*d/400,s=Math.min(20,Math.floor(a/Math.max(fx.As||0,asmin)*100));return `${String(d).replace('.',',')} c/${s}`}).join(' · ')} cm</p><p class="mut">Momentos pelo método de Marcus simplificado (bordas apoiadas, sem continuidade). Lajes contínuas têm momentos negativos nos apoios. Espessuras mínimas NBR 6118: 7 cm (cobertura), 8 cm (piso), 10 cm (veículos até 30 kN).</p>`};estRedraw();
+}
+
+/* ---------- sapata ---------- */
+function esSapata(){
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Sapata isolada — dimensões</h2><div class="grid"><label>Carga do pilar Nk (kN)${ein('sN','400')}</label><label>Tensão admissível do solo${ein('ssig','2')}</label><label>Unidade${esel('su',[['kgf','kgf/cm²'],['kpa','kPa (kN/m²)'],['mpa','MPa']],'kgf')}</label><label>Pilar a0 (cm)${ein('sa0','19')}</label><label>Pilar b0 (cm)${ein('sb0','30')}</label><label>Peso próprio + solo (%)${ein('spp','5')}</label></div><p class="mut">Tensão admissível vem da sondagem (SPT). Ordem de grandeza: argila rija ≈ 2 kgf/cm², areia compacta ≈ 3 kgf/cm². Use “1 kgf/cm² = 98 kPa”.</p></div><div class="card"><h2>Resultados</h2><div id="sout"></div></div></div>`;
+  estRedraw=()=>{const sig=en('ssig','2')*({kgf:98.0665,kpa:1,mpa:1000}[ES('su','kgf')]),N=en('sN','400')*(1+en('spp','5')/100),A=N/sig,a0=en('sa0','19')/100,b0=en('sb0','30')/100,d=b0-a0;
+   let B=(-d+Math.sqrt(d*d+4*A))/2;B=Math.ceil(B*20)/20;let L=Math.ceil((B+d)*20)/20;const c=Math.max((L-b0)/2,(B-a0)/2),h=Math.max(.25,Math.ceil(c/3*100/5)*5/100),V=L*B*h;
+   $('#sout').innerHTML=`<div class="kpis">${kp('Tensão admissível',fmt(sig,0)+' kPa')}${kp('Área necessária',fmt(A,2)+' m²')}${kp('Dimensões (balanços iguais)',`${fmt(B,2)} x ${fmt(L,2)} m`)}${kp('Tensão aplicada',fmt(N/(B*L),0)+' kPa ✔')}${kp('Altura (sapata rígida, h ≥ balanço/3)',fmt(h*100,0)+' cm')}${kp('Concreto',fmt(V,3)+' m³')}</div><p class="mut">Para os materiais (concreto, aço da malha, forma, lastro) use a calculadora “Sapatas” em Calculadoras › Materiais por serviço.</p>`};estRedraw();
+}
+
+/* ---------- perfis metálicos ---------- */
+const PERFIS={chapa:['Chapa / barra chata',['b','t']],red:['Barra redonda maciça',['D']],tubo:['Tubo redondo',['D','t']],tq:['Tubo quadrado / retangular',['B','H','t']],L:['Cantoneira L (abas iguais)',['b','t']],U:['Perfil U simples (dobrado)',['h','b','t']],Ue:['Perfil U enrijecido (dobrado)',['h','b','d','t']],I:['Perfil I / W (laminado ou soldado)',['h','bf','tf','tw']]};
+const PLBL={b:'Largura b (mm)',t:'Espessura t (mm)',D:'Diâmetro externo D (mm)',B:'Base B (mm)',H:'Altura H (mm)',h:'Altura h (mm)',d:'Enrijecedor d (mm)',bf:'Largura da mesa bf (mm)',tf:'Espessura da mesa tf (mm)',tw:'Espessura da alma tw (mm)'};
+const PDEF={b:'100',t:'3',D:'48,3',B:'50',H:'100',h:'150',d:'20',bf:'100',tf:'8',tw:'5'};
+function perfilCalc(){
+  const t=ES('ptp','Ue'),g=k=>en('pp_'+k,PDEF[k]);let A=0,Ix=0,nome='';
+  if(t==='chapa'){const b=g('b'),tt=g('t');A=b*tt;Ix=b*tt**3/12;nome=`Chapa ${b}x${tt}`}
+  else if(t==='red'){const D=g('D');A=Math.PI*D*D/4;Ix=Math.PI*D**4/64;nome=`Barra Ø ${D}`}
+  else if(t==='tubo'){const D=g('D'),tt=g('t'),d=D-2*tt;A=Math.PI*(D*D-d*d)/4;Ix=Math.PI*(D**4-d**4)/64;nome=`Tubo Ø ${D} x ${tt}`}
+  else if(t==='tq'){const B=g('B'),H=g('H'),tt=g('t');A=B*H-(B-2*tt)*(H-2*tt);Ix=(B*H**3-(B-2*tt)*(H-2*tt)**3)/12;nome=`Tubo ${B}x${H}x${tt}`}
+  else if(t==='L'){const b=g('b'),tt=g('t');A=tt*(2*b-tt);const y=(b*tt*tt/2+(b-tt)*tt*(tt+(b-tt)/2))/A;Ix=b*tt**3/12+b*tt*(y-tt/2)**2+tt*(b-tt)**3/12+tt*(b-tt)*(tt+(b-tt)/2-y)**2;nome=`L ${b}x${tt}`;return fin(A,Ix,b-y)}
+  else if(t==='U'||t==='Ue'){const h=g('h'),b=g('b'),tt=g('t'),d=t==='Ue'?g('d'):0;A=tt*(h+2*(b-tt)+2*(d?d-tt:0));Ix=tt*h**3/12+2*((b-tt)*tt**3/12+(b-tt)*tt*((h-tt)/2)**2)+(d?2*(tt*(d-tt)**3/12+tt*(d-tt)*(h/2-tt-(d-tt)/2)**2):0);nome=`${t} ${h}x${b}${d?'x'+d:''}x${tt}`}
+  else{const h=g('h'),bf=g('bf'),tf=g('tf'),tw=g('tw');A=2*bf*tf+(h-2*tf)*tw;Ix=(bf*h**3-(bf-tw)*(h-2*tf)**3)/12;nome=`I ${h}x${bf} (tf ${tf}, tw ${tw})`}
+  const ymax=t==='red'||t==='tubo'?g('D')/2:t==='tq'?g('H')/2:t==='chapa'?g('t')/2:g('h')/2;
+  return fin(A,Ix,ymax);
+  function fin(A,Ix,y){return {nome,A:A/100,kg:A*7.85e-3,Ix:Ix/1e4,Wx:Ix/y/1e3,rx:Math.sqrt(Ix/A)/10}} /* cm², kg/m, cm⁴, cm³, cm */
+}
+function esPerfil(){
+  const t=ES('ptp','Ue');
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Perfis metálicos — peso e propriedades</h2><div class="grid"><label>Tipo${esel('ptp',Object.entries(PERFIS).map(([k,v])=>[k,v[0]]),'Ue',1)}</label>${PERFIS[t][1].map(k=>`<label>${PLBL[k]}${ein('pp_'+k,PDEF[k])}</label>`).join('')}<label>Comprimento de cada peça (m)${ein('pcomp','6')}</label><label>Quantidade de peças${ein('pq','10')}</label><label>Preço do aço (R$/kg)${ein('ppr',fmt(matPrice('perfil')))}</label></div><p class="mut">Aço: densidade 7.850 kg/m³. Cantos arredondados dos perfis dobrados e laminados não considerados (diferença pequena). Para perfis comerciais confira a tabela do fabricante.</p></div><div class="card"><h2>Resultados</h2><div id="peout"></div><div class="bar" style="margin-top:10px"><button class="btn pri" data-act="es-padd">➕ Adicionar à lista de materiais</button></div></div></div>`;
+  estRedraw=()=>{const p=perfilCalc(),L=en('pcomp','6'),q=en('pq','10'),kg=p.kg*L*q;
+   $('#peout').innerHTML=`<div class="kpis">${kp('Perfil',esc(p.nome))}${kp('Área',fmt(p.A,2)+' cm²')}${kp('Peso linear',fmt(p.kg,3)+' kg/m')}${kp('Ix',fmt(p.Ix,1)+' cm⁴')}${kp('Wx',fmt(p.Wx,1)+' cm³')}${kp('rx',fmt(p.rx,2)+' cm')}${kp('Peso total ('+fmt(q,0)+' x '+fmt(L,2)+' m)',fmt(kg,1)+' kg')}${kp('Custo estimado',money(kg*en('ppr',fmt(matPrice('perfil')))))}${kp('Área de pintura (aprox.)',fmt(kg*.03,1)+' m²')}</div>`};estRedraw();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act="es-padd"]');if(!t)return;const p=perfilCalc(),L=en('pcomp','6'),q=en('pq','10'),kg=p.kg*L*q,pr=en('ppr',fmt(matPrice('perfil')));S.calc.list.push({id:uid(),cid:'perfil',name:'Perfis metálicos',desc:`${q} x ${p.nome} x ${fmt(L,2)} m`,uf:S.calc.uf,loss:0,rows:[{n:`Perfil ${p.nome} (${fmt(q,0)} peças de ${fmt(L,2)} m)`,u:'kg',q:Math.ceil(kg*10)/10,p:pr},{n:'Fundo anticorrosivo 3,6 L',u:'galão',q:Math.ceil(kg*.03*2/10/3.6),p:matPrice('fundo')}],at:nowISO()});save();toast('Perfil adicionado à lista de materiais (Calculadoras › Orçamento de material).')});
+
+/* ---------- viga metálica ---------- */
+function esVmet(){
+  $('#esbody').innerHTML=`<div class="two"><div class="card"><h2>Verificação de viga metálica (biapoiada)</h2><p class="mut">Usa o perfil definido na aba <b>Perfis metálicos</b>: <b>${esc(perfilCalc().nome)}</b>.</p><div class="grid"><label>Vão (m)${ein('mL','5')}</label><label>Carga permanente g (kN/m)${ein('mg','2')}</label><label>Carga variável q (kN/m)${ein('mq','3')}</label><label>Aço${esel('mfy',[['250','ASTM A36 / MR250 (fy 250 MPa)'],['345','A572 Gr.50 (fy 345 MPa)'],['230','ZAR 230 (perfil dobrado)']],'250')}</label><label>Flecha limite L/${ein('mlim','250')}</label></div><p class="mut">Verificação simplificada: momento resistente plástico aproximado por 1,12·Wx·fy/1,1 (seção compacta, contida lateralmente). Flambagem lateral, local e cisalhamento devem ser verificados no projeto (NBR 8800 / 14762).</p></div><div class="card"><h2>Resultados</h2><div id="mout"></div></div></div>`;
+  estRedraw=()=>{const p=perfilCalc(),L=en('mL','5'),g=en('mg','2')+p.kg*.00981,q=en('mq','3'),fy=+ES('mfy','250'),Md=(1.25*g+1.5*q)*L*L/8,MRd=1.12*p.Wx*1e-6*fy*1000/1.1,f=5*(g+q)*L**4/(384*200e6*p.Ix*1e-8)*1000,lim=L*1000/en('mlim','250');
+   $('#mout').innerHTML=`<div class="kpis">${kp('Md (1,25g + 1,5q)',fmt(Md,2)+' kN·m')}${kp('MRd aproximado',fmt(MRd,2)+' kN·m')}${kp('Aproveitamento',fmt(Md/MRd*100,0)+'% '+(Md<=MRd?'✔':'✘'))}${kp('Flecha (g + q)',fmt(f,1)+' mm')}${kp('Limite',fmt(lim,1)+' mm '+(f<=lim?'✔':'✘'))}${kp('Peso do perfil',fmt(p.kg*L,1)+' kg')}</div>`};estRedraw();
+}
+
+/* ---------- cargas ---------- */
+function esCargas(){
+  const T=(t,r)=>`<div class="card"><h2>${t}</h2><div class="tw"><table><tbody>${r.map(([a,b])=>`<tr><td>${a}</td><td class="r">${b}</td></tr>`).join('')}</tbody></table></div></div>`;
+  $('#esbody').innerHTML=`<div class="two"><div>${T('Pesos específicos (NBR 6120, referência)',[['Concreto armado','25 kN/m³'],['Concreto simples','24 kN/m³'],['Argamassa de cimento e areia','21 kN/m³'],['Alvenaria de bloco cerâmico vazado','≈ 13 kN/m³'],['Alvenaria de bloco de concreto','≈ 14 kN/m³'],['Tijolo maciço','≈ 18 kN/m³'],['Aço','78,5 kN/m³'],['Madeira (pinus / eucalipto)','5 a 10 kN/m³'],['Terra / aterro','18 kN/m³'],['Água','10 kN/m³']])}${T('Cargas de superfície usuais',[['Piso cerâmico + contrapiso 4 cm','≈ 1,0 a 1,3 kN/m²'],['Forro de gesso','≈ 0,2 a 0,5 kN/m²'],['Telhado cerâmico com madeiramento','≈ 0,9 kN/m² (em projeção)'],['Telha metálica + estrutura','≈ 0,15 a 0,3 kN/m²'],['Impermeabilização + proteção','≈ 1,0 kN/m²']])}</div>
+  <div>${T('Cargas variáveis mínimas (NBR 6120)',[['Residências: dormitórios, salas, cozinhas, banheiros','1,5 kN/m²'],['Residências: despensa, área de serviço','2,0 kN/m²'],['Escadas e corredores com acesso público','3,0 kN/m²'],['Escritórios','2,5 kN/m²'],['Lojas','4,0 kN/m²'],['Garagem de automóveis','3,0 kN/m²'],['Cobertura sem acesso','1,0 kN/m²'],['Forro sem acesso','0,1 kN/m²']])}
+  <div class="card"><h2>Combinação de ações (ELU normal)</h2><div class="grid"><label>Permanente g${ein('cg','5')}</label><label>Variável principal q1${ein('cq1','1,5')}</label><label>Variável secundária q2${ein('cq2','0')}</label><label>ψ0 da secundária${ein('cps','0,5')}</label></div><div id="cout" style="margin-top:8px"></div></div></div></div>`;
+  estRedraw=()=>{const g=en('cg','5'),q1=en('cq1','1,5'),q2=en('cq2','0'),ps=en('cps','0,5');$('#cout').innerHTML=`<div class="kpis">${kp('ELU: 1,4·g + 1,4·(q1 + ψ0·q2)',fmt(1.4*g+1.4*(q1+ps*q2),2))}${kp('Serviço (quase permanente): g + 0,3·q1',fmt(g+.3*q1,2))}${kp('Característica: g + q1 + q2',fmt(g+q1+q2,2))}</div>`};estRedraw();
+}
 /* ===== IA fora do claude.ai (ex.: GitHub Pages): chave própria da API da Anthropic =====
    A chave fica só no navegador de quem a cadastrou (localStorage). O SDK oficial é carregado
    sob demanda do arquivo anthropic-sdk.js, publicado ao lado do index.html. */
