@@ -1,0 +1,159 @@
+import Link from 'next/link'
+import { createClient } from '@supabase/supabase-js'
+import { Marca } from '@/components/marca'
+import { Rodape } from '@/components/rodape'
+import { brl, whatsapp } from '@/lib/formato'
+import { CONTATO_EMAIL, CONTATO_WHATSAPP } from '@/lib/site'
+
+export const revalidate = 300
+
+const BENEFICIOS: [string, string][] = [
+  ['Crie orçamentos em minutos', 'Duplique um orçamento pronto ou puxe itens do seu banco de preços.'],
+  ['Cálculo automático', 'Mudou a quantidade ou o valor, o total muda junto.'],
+  ['BDI e impostos', 'Informe os percentuais e veja quanto cada um pesa no total.'],
+  ['PDF profissional', 'Com seus dados, os do cliente e todos os itens organizados.'],
+  ['Salvo na nuvem', 'Seus orçamentos não ficam presos em um computador.'],
+  ['Acesso pelo celular', 'Monte e envie o orçamento direto da obra.'],
+  ['Login individual', 'Só você vê seus orçamentos, clientes e preços.'],
+  ['Para quem é de obra', 'Feito para engenheiros, arquitetos e empreiteiros.'],
+]
+const PASSOS: [string, string][] = [
+  ['Crie sua conta', 'Leva um minuto e não pede cartão.'],
+  ['Monte seu orçamento', 'Adicione itens, BDI e impostos.'],
+  ['Envie para o cliente', 'Mande o PDF por WhatsApp ou e-mail.'],
+  ['Acompanhe sua assinatura', 'Veja o vencimento e renove quando quiser.'],
+]
+const PERGUNTAS: [string, string][] = [
+  ['Preciso de cartão para testar?', 'Não. O teste dura 7 dias, com acesso completo, e não gera cobrança automática.'],
+  ['O que acontece quando o teste ou a assinatura vence?', 'O acesso fica bloqueado, mas nada é apagado. Quando você paga, tudo volta como estava.'],
+  ['Quais são as formas de pagamento?', 'Pix, boleto ou cartão de crédito, processados pelo Asaas.'],
+  ['Posso cancelar?', 'Sim, na tela Minha assinatura. Você continua usando até o fim do período já pago.'],
+  ['Outras pessoas veem meus orçamentos?', 'Não. Cada usuário só acessa os próprios dados. Seu cliente só vê o PDF que você enviar.'],
+]
+const EXEMPLO: [string, string, string, string][] = [
+  ['Alvenaria de vedação', '100 m²', '60,00', '6.000,00'],
+  ['Reboco interno', '120 m²', '25,00', '3.000,00'],
+  ['Limpeza final', '1 vb', '1.000,00', '1.000,00'],
+]
+
+async function planos() {
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } })
+  const { data, error } = await supabase.from('plans').select('*').order('ordem')
+  if (error) console.error('planos', error.message)
+  return data ?? []
+}
+
+export default async function Home() {
+  const lista = await planos()
+  const contato = CONTATO_WHATSAPP ? whatsapp(CONTATO_WHATSAPP, 'Olá! Quero saber sobre o plano Empresa do OAP Orça.') : `mailto:${CONTATO_EMAIL}`
+  return (
+    <>
+      <header className="sticky top-0 z-20 bg-marinho px-5 text-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
+          <Marca clara />
+          <nav className="flex items-center gap-1 sm:gap-6" aria-label="Principal">
+            {[['#como-funciona', 'Como funciona'], ['#planos', 'Planos'], ['#perguntas', 'Perguntas']].map(([h, t]) => (
+              <a key={h} href={h} className="hidden hover:underline md:inline">{t}</a>
+            ))}
+            <Link href="/login" className="inline-flex min-h-11 items-center px-3 font-semibold hover:underline">Entrar</Link>
+            <Link href="/cadastro" className="btn-p btn-sm hidden sm:inline-flex">Começar 7 dias grátis</Link>
+          </nav>
+        </div>
+      </header>
+      <main>
+        <section className="bg-marinho px-5 pb-16 pt-10 text-white lg:pb-24 lg:pt-16">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+            <div>
+              <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Pare de perder tempo fazendo orçamento no papel</h1>
+              <p className="mt-6 max-w-[52ch] text-lg leading-relaxed text-white/85">Com o OAP Orça você monta orçamentos completos, salva tudo na nuvem, manda PDF para o cliente e tem sua assinatura sempre sob controle.</p>
+              <Link href="/cadastro" className="btn-p mt-8 min-h-14 w-full px-8 text-lg sm:w-auto">Começar 7 dias grátis</Link>
+              <p className="mt-3 text-white/75">Sem cartão e sem cobrança automática.</p>
+            </div>
+            <figure className="rounded-xl bg-white p-5 text-marinho sm:p-7">
+              <figcaption className="flex items-baseline justify-between gap-4 border-b-4 border-laranja pb-3">
+                <span className="text-lg font-bold">Reforma residencial</span><span className="text-sm text-marinho/70">Exemplo</span>
+              </figcaption>
+              <table className="num w-full text-sm sm:text-base">
+                <thead className="sr-only"><tr><th>Item</th><th>Quantidade</th><th>Unitário</th><th>Total</th></tr></thead>
+                <tbody>{EXEMPLO.map((l) => (
+                  <tr key={l[0]} className="border-b border-marinho/10">
+                    <td className="py-3 pr-2 font-medium">{l[0]}</td><td className="whitespace-nowrap py-3 pr-2 text-right text-marinho/70">{l[1]}</td>
+                    <td className="hidden py-3 pr-2 text-right text-marinho/70 sm:table-cell">{l[2]}</td><td className="py-3 text-right">{l[3]}</td>
+                  </tr>))}
+                </tbody>
+              </table>
+              <dl className="num mt-4 grid grid-cols-[1fr_auto] gap-y-1.5">
+                <dt>Subtotal</dt><dd className="text-right">R$ 10.000,00</dd>
+                <dt>BDI (20%)</dt><dd className="text-right">R$ 2.000,00</dd>
+                <dt>Imposto (5%)</dt><dd className="text-right">R$ 600,00</dd>
+                <dt className="mt-3 text-lg font-bold">Total</dt><dd className="mt-3 text-right text-2xl font-extrabold">R$ 12.600,00</dd>
+              </dl>
+            </figure>
+          </div>
+        </section>
+
+        <section className="bg-white px-5 py-16 lg:py-20">
+          <div className="mx-auto max-w-6xl">
+            <h2 className="tit max-w-[22ch]">Tudo o que o orçamento precisa, sem complicação</h2>
+            <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+              {BENEFICIOS.map(([t, d]) => (
+                <li key={t} className="border-t-2 border-marinho pt-4"><h3 className="font-bold">{t}</h3><p className="mt-1.5 text-marinho/80">{d}</p></li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="como-funciona" className="scroll-mt-16 px-5 py-16 lg:py-20">
+          <div className="mx-auto max-w-6xl">
+            <h2 className="tit">Como funciona</h2>
+            <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              {PASSOS.map(([t, d], i) => (
+                <li key={t} className="flex gap-4 lg:block">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-marinho text-lg font-bold text-white">{i + 1}</span>
+                  <div className="lg:mt-4"><h3 className="font-bold">{t}</h3><p className="mt-1 text-marinho/80">{d}</p></div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section id="planos" className="scroll-mt-16 bg-azul px-5 py-16 text-white lg:py-20">
+          <div className="mx-auto max-w-6xl">
+            <h2 className="tit">Planos</h2>
+            <p className="mt-2 text-white/85">Teste 7 dias grátis antes de escolher.</p>
+            <div className="mt-10 grid gap-5 lg:grid-cols-3">
+              {lista.map((p) => (
+                <article key={p.id} className="flex flex-col rounded-xl bg-white p-6 text-marinho">
+                  <h3 className="text-lg font-bold">{p.nome}</h3>
+                  <p className="mt-3 text-3xl font-extrabold tracking-tight">
+                    {p.preco ? <>{brl(p.preco)}<span className="text-base font-medium text-marinho/70">{p.periodo === 'anual' ? '/ano' : '/mês'}</span></> : 'Sob consulta'}
+                  </p>
+                  <p className="mt-1 min-h-6 text-marinho/70">{p.periodo === 'anual' && `Equivale a ${brl(p.preco / 12)} por mês`}</p>
+                  <p className="mb-6 mt-3 flex-1">{p.descricao}.</p>
+                  {p.preco ? <Link href="/cadastro" className="btn-p">Começar 7 dias grátis</Link>
+                    : <a href={contato} className="btn-s">Falar com a gente</a>}
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="perguntas" className="scroll-mt-16 bg-white px-5 py-16 lg:py-20">
+          <div className="mx-auto max-w-3xl">
+            <h2 className="tit">Perguntas frequentes</h2>
+            <div className="mt-8 divide-y divide-marinho/15 border-y border-marinho/15">
+              {PERGUNTAS.map(([q, r]) => (
+                <details key={q} className="group">
+                  <summary className="flex min-h-14 list-none items-center justify-between gap-4 py-3 font-semibold">{q}<span aria-hidden="true" className="text-2xl font-normal group-open:rotate-45">+</span></summary>
+                  <p className="max-w-[65ch] pb-5 text-marinho/80">{r}</p>
+                </details>
+              ))}
+            </div>
+            <Link href="/cadastro" className="btn-p mt-10 w-full sm:w-auto">Começar 7 dias grátis</Link>
+          </div>
+        </section>
+      </main>
+      <Rodape />
+    </>
+  )
+}
