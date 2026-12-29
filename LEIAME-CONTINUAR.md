@@ -4,7 +4,7 @@
 - Responder em português do Brasil.
 - Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
 - NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
-  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, ui4, clients, proposal, calcdata, calc, calcui, calc2, diario, estrut, apikey (.js).
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, minhaia, medir, ui4, clients, proposal, calcdata, calc, calcui, calc2, diario, estrut, apikey (.js).
 - Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
   (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
   Publicar primeiro como privado.
@@ -59,3 +59,8 @@
 - calc2.js: conversor, custos por estado, serviço pronto, reforma/parcela (Price/SAC, Reforma Casa Brasil), mão de obra (encargos A+B+C+A×B, regimes não desonerado / transição 2026 INSS 10% + CPRB 2,7% / desonerado), diárias por UF, orçamento CUB (NBR 12721), ficha CNO, utilidades.
 - diario.js: RDO por obra (clima, efetivo, serviços, materiais, ocorrências, visitas, até 6 fotos JPEG reduzidas), PDF próprio (miniPDF) e Excel.
 - estrut.js: pré-dimensionamento (viga com diagramas V/M e flecha, flexão/cisalhamento NBR 6118, pilar por área de influência, laje maciça por Marcus, sapata, perfis metálicos, viga metálica, cargas NBR 6120). Avisos de que não substitui projeto com ART.
+
+## Ler com a minha IA e medição na planta (29/12/2026, minhaia.js e medir.js)
+- As duas funções valem para PDF e para imagens de planta, sem chave de API e sem servidor.
+- minhaia.js: botão "Ler com a minha IA" copia um pedido pronto (EXT_PROMPT, com a lista de serviços), a pessoa anexa a planta na IA que já usa e cola a resposta. parseAIReply aceita texto em volta, vírgula decimal, vírgula sobrando e resposta cortada. Unidade diferente da do serviço deixa o item desmarcado. As linhas entram por linesFromAI com l.ext=true.
+- medir.js: escala por página (cota conhecida ou 1:N), comprimento, área e contagem. Pontos em unidades da página em proj.med; cópia no IndexedDB "med:<arquivo>" (não entra no backup). applyMed() gera as linhas (l.med = chave) com suggestFor e preserva o serviço e o fator escolhidos. Paredes não descontam portas e janelas.
