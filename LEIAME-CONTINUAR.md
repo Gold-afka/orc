@@ -76,3 +76,7 @@
 - cadidx.js é GERADO por tools/cadernos.py (código -> caderno e página, 10.216 composições). Rodar de novo quando a CAIXA atualizar os cadernos, senão a página pode ficar deslocada.
 - O texto dos cadernos NÃO é copiado: os termos de uso do site da CAIXA reservam os direitos. Só índice e link.
 - Código fora do índice usa o "Grupo" da planilha SINAPI (cat) como nome do caderno. "Paramétricas para canteiro de obras" não tinha PDF no site em 29/12/2026 e leva à página de downloads.
+
+## Logo (29/12/2026)
+- Original enviado pelo usuário: icons/logo-original.png (363x282). `python3 tools/logo.py` gera o logo do cabeçalho, o da abertura e os ícones; depois rode build.py, que embute os dois primeiros no index.html.
+- O logo do app não entra nos PDFs: eles usam o logotipo cadastrado em "Minha empresa".

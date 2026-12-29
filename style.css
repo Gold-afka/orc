@@ -2,7 +2,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{background:var(--navy);color:#fff;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:8px 14px}
-header h1{font-size:17px;margin:0}header h1 b{color:var(--acc)}
+header h1{margin:0;flex:none;line-height:0}header h1 img{height:34px;width:auto;background:#fff;border-radius:7px;padding:3px 8px;box-sizing:content-box}
+.splash{text-align:center;padding:12vh 0;color:var(--mut)}.splash img{width:300px;max-width:80%;background:#fff;border-radius:14px;padding:18px}
 nav{display:flex;gap:2px;flex-wrap:wrap}
 nav button{background:none;border:0;color:#cdd9e5;padding:7px 11px;border-radius:5px;font:inherit;cursor:pointer}
 nav button.on{background:#fff;color:var(--navy);font-weight:600}
@@ -196,3 +197,7 @@ input[type=file]{max-width:100%}
 #view label.chk{align-self:center}
 }
 @media(max-width:760px){.ct-list{max-height:60vh}.ct-row{padding:9px 10px}.ct-row .btn{padding:9px 12px;font-size:13.5px}.ctb{min-width:42px;min-height:36px;font-size:18px}}
+/* logo no cabeçalho: no computador, menu na linha de baixo; no celular, logo menor (só o símbolo em telas muito estreitas) */
+@media(min-width:761px) and (max-width:1700px){header nav{order:3;flex-basis:100%}}
+@media(max-width:760px){header h1 img{height:22px;padding:5px 6px}}
+@media(max-width:354px){header h1 img{width:27px;object-fit:cover;object-position:left}}
