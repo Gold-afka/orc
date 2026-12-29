@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo';
+
+@theme {
+  --color-marinho: #0b2545;
+  --color-azul: #13315c;
+  --color-laranja: #f77f00;
+  --color-gelo: #f4f6f8;
+  --color-verde: #2a9d8f;
+  --color-verde-escuro: #1c6f65;
+  --color-alerta: #d62828;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-gelo text-marinho antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  :focus-visible { outline: 3px solid var(--color-laranja); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+@layer components {
+  .btn, .btn-p, .btn-s, .btn-x { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-base font-semibold transition-colors; }
+  .btn-p { @apply bg-laranja text-marinho hover:bg-[#ff962b]; }
+  .btn-s { @apply border border-marinho/20 bg-white text-marinho hover:border-marinho/50; }
+  .btn-x { @apply border border-alerta/30 bg-white text-alerta hover:border-alerta; }
+  .btn-sm { @apply min-h-11 px-3.5 text-sm; }
+  .campo { @apply block min-h-12 w-full rounded-lg border border-marinho/25 bg-white px-3 text-base placeholder:text-marinho/40; }
+  textarea.campo { @apply py-2.5; }
+  .rotulo { @apply mb-1.5 block text-sm font-semibold; }
+  .cartao { @apply rounded-xl border border-marinho/10 bg-white p-5; }
+  .selo { @apply inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold; }
+  .num { @apply tabular-nums; }
+  .tit { @apply text-2xl font-bold tracking-tight sm:text-3xl; }
+}
+
+/* Tela do aplicativo completo: ocupa a janela toda. No celular some o cabeçalho do site e fica só o menu. */
+@layer utilities {
+  main:has(.aplicativo) { max-width: none; padding: 0; }
+  main:has(.aplicativo) > p { margin: .75rem 1rem; }
+  .aplicativo { display: block; width: 100%; height: calc(100dvh - 7rem - 2px); min-height: 24rem; border: 0; }
+  @media (max-width: 640px) {
+    body:has(.aplicativo) header { display: none; }
+    .aplicativo { height: calc(100dvh - 3rem - 2px); }
+  }
+}

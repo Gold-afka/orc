@@ -80,3 +80,8 @@
 ## Logo (29/12/2026)
 - Original enviado pelo usuário: icons/logo-original.png (363x282). `python3 tools/logo.py` gera o logo do cabeçalho, o da abertura e os ícones; depois rode build.py, que embute os dois primeiros no index.html.
 - O logo do app não entra nos PDFs: eles usam o logotipo cadastrado em "Minha empresa".
+
+## Conta na nuvem e plataforma (29/12/2026, começo do ui.js e pasta plataforma/)
+- Dentro da plataforma o app roda em um iframe e acha parent.construorcaNuvem ({conta, nome, ler, gravar}). Aí o "state" vai para a conta e o IndexedDB passa a ser "orcaobra:<conta>". Fora dela NUVEM é null e nada muda.
+- Gravação com número de versão: se outro aparelho gravou antes, o app pergunta qual versão manter.
+- Depois de mudar telas ou a migração da plataforma, rode `npm run demo` em plataforma/ para refazer a pasta demo/.
