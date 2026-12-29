@@ -217,20 +217,20 @@ function vOrc(){
   const cs=curStage();
   const seg=(v,l)=>`<button data-act="scope" data-v="${v}" class="${mode===v?'on':''}" aria-pressed="${mode===v}">${l}</button>`;
   $('#view').innerHTML=`
-  <div class="bar"><select id="budSel" aria-label="Orçamento">${budOptions(b)}</select>
-    <button class="btn" data-act="new">+ Novo</button><button class="btn" data-act="clone">Duplicar</button><button class="btn" data-act="rm">Excluir</button><button class="btn" data-act="abc">% Curva ABC</button><button class="btn" data-act="inputs">Insumos da obra</button><button class="btn" data-act="undo" title="Ctrl+Z">↶ Desfazer</button><button class="btn" data-act="ver-save" title="Guardar uma cópia do orçamento como está agora">💾 Salvar versão</button><button class="btn" data-act="cli-hist" title="Versões e controle de alterações">🕘 Histórico</button><button class="btn" data-act="pr-cmt" title="Comentários internos (não vão para o cliente)">💬 Comentários${openCmts(b.id)?' ('+openCmts(b.id)+')':''}</button><button class="btn" data-act="pr-scen" title="Comparar cenários econômico, intermediário e premium">⚖ Cenários</button>
-    <span style="flex:1"></span><button class="btn gold" data-act="pdf">Gerar PDF</button><button class="btn send" data-act="send">Enviar ao cliente ➤</button></div>
-  <div class="bar"><div class="seg" role="group" aria-label="O que calcular">${seg('all','Mão de obra + Materiais')}${seg('mo','Somente mão de obra')}${seg('mat','Somente materiais (excluir M.O.)')}</div>
-    <span style="flex:1"></span><button class="btn" data-act="xmat">⬇ Planilha de materiais</button><button class="btn" data-act="xmo">⬇ Planilha de mão de obra</button><button class="btn" data-act="csv">⬇ Excel completo</button><button class="btn pri" data-act="conclude">✔ Concluir e gerar memorial</button></div>
+  <div class="bar b-more"><select id="budSel" aria-label="Orçamento">${budOptions(b)}</select>
+    <button class="btn keep" data-act="new">+ Novo</button><button class="btn" data-act="clone">Duplicar</button><button class="btn" data-act="rm">Excluir</button><button class="btn" data-act="abc">% Curva ABC</button><button class="btn" data-act="inputs">Insumos da obra</button><button class="btn" data-act="undo" title="Ctrl+Z">↶ Desfazer</button><button class="btn" data-act="ver-save" title="Guardar uma cópia do orçamento como está agora">💾 Salvar versão</button><button class="btn" data-act="cli-hist" title="Versões e controle de alterações">🕘 Histórico</button><button class="btn" data-act="pr-cmt" title="Comentários internos (não vão para o cliente)">💬 Comentários${openCmts(b.id)?' ('+openCmts(b.id)+')':''}</button><button class="btn" data-act="pr-scen" title="Comparar cenários econômico, intermediário e premium">⚖ Cenários</button>
+    <span style="flex:1"></span><button class="btn gold keep" data-act="pdf">Gerar PDF</button><button class="btn send keep" data-act="send">Enviar ao cliente ➤</button><button class="btn keep" data-more aria-expanded="false">Mais opções</button></div>
+  <div class="bar b-more"><div class="seg" role="group" aria-label="O que calcular">${seg('all','Mão de obra + Materiais')}${seg('mo','Somente mão de obra')}${seg('mat','Somente materiais (excluir M.O.)')}</div>
+    <span style="flex:1"></span><button class="btn" data-act="xmat">⬇ Planilha de materiais</button><button class="btn" data-act="xmo">⬇ Planilha de mão de obra</button><button class="btn" data-act="csv">⬇ Excel completo</button><button class="btn pri keep" data-act="conclude">✔ Concluir e gerar memorial</button><button class="btn keep" data-more aria-expanded="false">Mais opções</button></div>
   ${clientCard(b)}${proposalCard(b)}
   <div id="top">${topCard(R)}</div>
   <div id="warn">${w.length?'<div class="warn">'+w.map(esc).join('<br>')+'</div>':''}</div>
-  <div class="bar"><div class="search"><input id="q" placeholder="Lançar serviço: digite código ou descrição (ex.: alvenaria bloco 14) e tecle Enter" autocomplete="off"><div id="sug"></div></div>
+  <div class="bar b-launch"><div class="search"><input id="q" enterkeyhint="done" placeholder="Lançar serviço: digite código ou descrição (ex.: alvenaria bloco 14)" autocomplete="off"><div id="sug"></div></div>
     <label class="chk">buscar em <select id="qsrc"><option value="">todas as bases</option>${loadedSources().map(s=>`<option ${s===qsrc?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
     <label class="chk">na etapa <select id="stSel">${b.stages.map((s,i)=>`<option value="${s.id}" ${s.id===cs.id?'selected':''}>${i+1}. ${esc(s.name)}</option>`).join('')}</select></label>
     <button class="btn" data-act="stage">+ Etapa</button><button class="btn" data-act="free">+ Item avulso</button></div>
   <div class="tw"><table id="sheet" style="min-width:${mode==='all'?1480:1180}px"><thead><tr><th>Item</th><th>Código</th><th style="width:24%">Descrição do serviço / marca sugerida</th><th style="width:48px">Un.</th><th style="width:92px">Quantidade</th>${showMo?'<th style="width:84px">M.O. unit. (custo)</th><th>M.O. total</th>':''}${showMat?'<th style="width:84px">Material unit. (custo)</th><th>Material total</th>':''}${mode==='all'?'<th style="width:90px">Custo unit.</th>':''}<th>BDI</th><th>Preço unit. c/ BDI</th><th>Preço total</th><th style="width:96px" title="Peso do item no preço total">% do total</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mut">Células amarelas são editáveis e aceitam contas como no Excel: <b>=3,5*2,8-(0,9*2,1)</b>. Valores em <i>itálico</i> têm divisão mão de obra/material <b>estimada</b>. “?” significa não separado: digite um dos valores. Marcas são só sugestões (“ou equivalente”) e não alteram o preço.</p>`;
+  <p class="mut">Células amarelas são editáveis e aceitam contas como no Excel: <b>=3,5*2,8-(0,9*2,1)</b> (no celular, use a aba Calculadoras). Valores em <i>itálico</i> têm divisão mão de obra/material <b>estimada</b>. “?” significa não separado: digite um dos valores. Marcas são só sugestões (“ou equivalente”) e não alteram o preço.</p>`;
   totals(R);bindSearch();
 }
 function totals(R){
@@ -530,7 +530,7 @@ function reprice(){
 /* ---------- eventos ---------- */
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase,calc:vCalc,diar:vDiario,estr:vEstr})[tab]();totals();
+  ({cli:vCli,bases:vBases,proj:vProj,memo:vMemo,orc:vOrc,emp:vEmp,bdi:vBDI,serv:vServ,base:vBase,calc:vCalc,diar:vDiario})[tab]();totals();
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
@@ -563,7 +563,7 @@ document.addEventListener('click',async e=>{
   else if(a==='use'){const c=shown[k],st=curStage();st.items.push({id:uid(),src:c.src,code:c.code,desc:c.desc,un:c.un,qty:0,qtyF:'',cost:c.price,base:c.price,manual:false,dif:false});commit();toast(`Adicionado à etapa "${st.name}". Informe a quantidade no orçamento.`)}
   else if(a==='reprice')reprice();
   else if(a==='apply'&&pending){pending.meta.comp=$('#comp').value.trim();SINAPI=pending;pending=null;index=null;await kvSet('sinapi',SINAPI);render();toast(persistOK?'Tabela SINAPI aplicada. Use "Atualizar preços" para revisar o orçamento aberto.':'Tabela aplicada só nesta sessão: o navegador não permitiu salvá-la.')}
-  else if(a==='backup')download('backup-orcaobra-'+today()+'.json',JSON.stringify({app:'orcaobra',v:1,state:S}),'application/json');
+  else if(a==='backup')download('backup-construorca-'+today()+'.json',JSON.stringify({app:'orcaobra',v:1,state:S}),'application/json');
 });
 document.addEventListener('change',async e=>{
   const el=e.target,d=el.dataset,b=B();

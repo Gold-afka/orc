@@ -247,6 +247,7 @@ function photoPanel(){
   <div class="photos">${ph.map(p=>`<div class="ph"><img src="${p.thumb}" alt="${esc(p.file)}"><div><b>${esc(p.file)}</b><div class="mut">${esc(p.fmt)} · ${Math.round(p.w)} x ${Math.round(p.h)} px${p.done?' · ✓ analisada':''}</div>
   <input data-ph="${p.id}.local" list="phloc" value="${esc(p.local)}" placeholder="Local (ex.: Fachada frontal)" aria-label="Local da foto">
   <input data-ph="${p.id}.med" value="${esc(p.med)}" placeholder="Medidas de referência (opcional)" aria-label="Medidas de referência">
+  <div class="bar" style="margin:0"><button class="btn sm" data-med="${p.id}" ${proj.busy?'disabled':''} title="Para imagem de planta ou de elevação">📏 Medir</button><button class="btn sm" data-ext="${p.id}" ${proj.busy?'disabled':''}>🔗 É uma planta: ler com a minha IA</button></div>
   <button class="btn sm" data-phdel="${p.id}" ${proj.busy?'disabled':''}>Remover</button></div></div>`).join('')}</div>
   <datalist id="phloc">${PHOTO_LOCAIS.map(l=>`<option value="${esc(l)}">`).join('')}</datalist>
   <button class="btn gold" data-p="aiphoto" ${proj.busy||!ph.some(p=>!p.done)?'disabled':''}>✨ Analisar fotos com IA</button><p class="mut">As fotos são enviadas ao Claude${window.claude?' pela sua conta':' com a sua chave da API'}. Diagnóstico visual: não substitui vistoria presencial nem laudo.</p>`;
