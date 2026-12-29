@@ -4,7 +4,7 @@
 - Responder em português do Brasil.
 - Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
 - NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
-  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, minhaia, medir, ui4, clients, proposal, calcdata, calc, calcui, calc2, diario, apikey, mobile (.js).
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, minhaia, medir, ui4, cadidx, caderno, clients, proposal, calcdata, calc, calcui, calc2, diario, apikey, mobile (.js).
 - Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
   (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
   Publicar primeiro como privado.
@@ -70,3 +70,9 @@
 - A aba Estrutural saiu (estrut.js apagado, está no histórico do git). S.estr continua nos dados e backups, sem uso.
 - mobile.js + @media(max-width:760px) no style.css: menu inferior com "Mais", total recolhível, planilha/clientes/serviços/bases/revisão em cartões (data-l = nome da coluna). Coluna nova na planilha: conferir o cartão no celular.
 - manifest.webmanifest e icons/ permitem "Adicionar à tela inicial". Não há service worker (precisa de internet para abrir).
+
+## Cadernos Técnicos SINAPI (29/12/2026, caderno.js e cadidx.js)
+- Cartão na aba "SINAPI e backup" com os 172 cadernos; botão 📘 nos serviços SINAPI do orçamento, da aba Serviços e da composição abre o PDF oficial na página do serviço (#page=N; no celular o leitor pode ignorar).
+- cadidx.js é GERADO por tools/cadernos.py (código -> caderno e página, 10.216 composições). Rodar de novo quando a CAIXA atualizar os cadernos, senão a página pode ficar deslocada.
+- O texto dos cadernos NÃO é copiado: os termos de uso do site da CAIXA reservam os direitos. Só índice e link.
+- Código fora do índice usa o "Grupo" da planilha SINAPI (cat) como nome do caderno. "Paramétricas para canteiro de obras" não tinha PDF no site em 29/12/2026 e leva à página de downloads.
