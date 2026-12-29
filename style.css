@@ -128,6 +128,12 @@ textarea{width:100%}
 @media(max-width:600px){#cxuf{max-width:150px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 /* ===== celular ===== */
 nav i{display:none;font-style:normal}#navmore,[data-more]{display:none}
+/* cadernos técnicos */
+.ct-list{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:8px 0}
+.ct-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--line)}.ct-row:last-child{border-bottom:0}.ct-row>:last-child{flex:none}
+.ct-h{padding:6px 10px;background:var(--head);font-weight:600;font-size:12px}
+a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#fff}
+.ctb{background:none;border:0;cursor:pointer;padding:0 4px;font-size:14px;vertical-align:middle}
 @media(max-width:760px){
 input,select,textarea{font-size:16px!important}
 input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none}
@@ -189,3 +195,4 @@ input[type=file]{max-width:100%}
 .cx-nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cx-nav .btn{white-space:nowrap;flex:none}
 #view label.chk{align-self:center}
 }
+@media(max-width:760px){.ct-list{max-height:60vh}.ct-row{padding:9px 10px}.ct-row .btn{padding:9px 12px;font-size:13.5px}.ctb{min-width:42px;min-height:36px;font-size:18px}}
