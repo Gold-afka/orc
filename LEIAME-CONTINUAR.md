@@ -85,3 +85,8 @@
 - O botão "IA de Obra" abre em "Usar a minha IA" (no claude.ai abre em "Responder aqui no app"): copia AI_RULES + budgetContext() + pergunta, abre a IA escolhida (AI_SITES) e aceita a resposta colada, que entra em `chat`. "Responder aqui no app" é o modo antigo, com chave da API ou conta do Claude.
 - Modo e IA escolhida ficam no localStorage (orcaobra.ia.modo e orcaobra.ia.site). Nada vai na URL: o orçamento só passa pela área de transferência.
 - O texto do Memorial com IA e a análise automática de projeto continuam usando a chave da API ou a conta do Claude.
+
+## Conta na nuvem e plataforma (29/12/2026, começo do ui.js e pasta plataforma/)
+- Dentro da plataforma o app roda em um iframe e acha parent.construorcaNuvem ({conta, nome, ler, gravar}). Aí o "state" vai para a conta e o IndexedDB passa a ser "orcaobra:<conta>". Fora dela NUVEM é null e nada muda.
+- Gravação com número de versão: se outro aparelho gravou antes, o app pergunta qual versão manter.
+- Depois de mudar telas ou a migração da plataforma, rode `npm run demo` em plataforma/ para refazer a pasta demo/.
