@@ -1415,9 +1415,44 @@ function newBudget(prev){
     clientId:null,status:'rasc',archived:false,created:nowISO(),updated:nowISO(),stages:[{id:uid(),name:'Serviços preliminares',items:[]}]};
 }
 
+/* ---------- conta na nuvem ----------
+   Dentro da plataforma (pasta plataforma/), a página que hospeda o app oferece construorcaNuvem:
+   {conta, nome, ler(), gravar(dados, versao)}. Aí "state" vai também para a conta da pessoa, e cada conta
+   usa um IndexedDB próprio. Fora da plataforma NUVEM é null e nada muda. */
+const NUVEM=(()=>{try{return parent!==window&&parent.construorcaNuvem||null}catch(_){return null}})();
+let nuvem={versao:0,pendente:false},nuvemT=null,nuvemOn=false,nuvemPausa=false;
+const saved=t=>{$('#saved').textContent=t};
+async function nuvemEnviar(){
+  if(nuvemPausa)return;if(nuvemOn){clearTimeout(nuvemT);nuvemT=setTimeout(nuvemEnviar,600);return}
+  nuvemOn=true;const antes=JSON.stringify(S);let r;
+  try{r=await NUVEM.gravar(JSON.parse(antes),nuvem.versao)}catch(_){r={erro:'conexao'}}
+  nuvemOn=false;
+  if(r.versao){const igual=JSON.stringify(S)===antes;nuvem={versao:r.versao,pendente:!igual};await kvSet('nuvem',nuvem);if(igual)saved('✓ Salvo na sua conta');else save();return}
+  if(r.erro==='bloqueado')return saved('⚠ Acesso vencido: renove em Assinatura');
+  if(r.erro!=='conflito'){saved('⚠ Sem conexão: salvo só neste aparelho');clearTimeout(nuvemT);nuvemT=setTimeout(nuvemEnviar,15000);return}
+  nuvemPausa=true;saved('⚠ Alterado em outro aparelho');
+  const ficar=await ask('Estes dados foram alterados em outro aparelho. Qual versão você quer manter?','Manter a desta tela','Usar a do outro aparelho');
+  let o;try{o=await NUVEM.ler()}catch(_){o={erro:'conexao'}}
+  nuvemPausa=false;
+  if(o.erro){clearTimeout(nuvemT);nuvemT=setTimeout(nuvemEnviar,15000);return saved('⚠ Sem conexão: salvo só neste aparelho')}
+  nuvem.versao=o.versao;
+  if(ficar||!o.dados)return nuvemEnviar();
+  nuvem.pendente=false;S=migrate(o.dados);if(!B())S.cur=S.budgets[0].id;index=null;history=[];lastSnap=JSON.stringify(S.budgets);
+  await kvSet('state',S);await kvSet('nuvem',nuvem);saved('✓ Salvo na sua conta');render();
+}
+/* escolhe entre a cópia deste aparelho e a da conta; a do aparelho só vale se ficou algo sem enviar */
+async function nuvemAbrir(local){
+  const n=await kvGet('nuvem');if(n)nuvem=n;
+  let r;try{r=await NUVEM.ler()}catch(_){r={erro:'conexao'}}
+  if(r.erro){saved('⚠ Sem conexão: usando a cópia deste aparelho');return local}
+  if(local&&nuvem.pendente){setTimeout(nuvemEnviar,500);return local}
+  nuvem={versao:r.versao,pendente:false};await kvSet('nuvem',nuvem);
+  return r.dados||local;
+}
+
 /* ---------- armazenamento (IndexedDB) ---------- */
 let idb=null,persistOK=true;
-function openDB(){return new Promise(res=>{try{const r=indexedDB.open('orcaobra',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(_){res(null)}})}
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('orcaobra'+(NUVEM?':'+NUVEM.conta:''),1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(_){res(null)}})}
 const kvGet=k=>new Promise(res=>{if(!idb)return res();try{const r=idb.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res()}catch(_){res()}});
 const kvSet=(k,v)=>new Promise(res=>{if(!idb){persistOK=false;return res()}try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=t.onabort=()=>{persistOK=false;res()}}catch(_){persistOK=false;res()}});
 
@@ -1459,8 +1494,8 @@ function search(q,src,cat,limit=40,tipo=''){
   return out.slice(0,limit);
 }
 function save(){
-  clearTimeout(saveT);$('#saved').textContent='Salvando…';
-  saveT=setTimeout(async()=>{await kvSet('state',S);$('#saved').textContent=persistOK?'✓ Salvo neste navegador':'⚠ Não foi possível salvar aqui: baixe um backup'},350);
+  clearTimeout(saveT);$('#saved').textContent='Salvando…';if(NUVEM)nuvem.pendente=true;
+  saveT=setTimeout(async()=>{await kvSet('state',S);if(NUVEM){await kvSet('nuvem',nuvem);clearTimeout(nuvemT);nuvemT=setTimeout(nuvemEnviar,900);return}$('#saved').textContent=persistOK?'✓ Salvo neste navegador':'⚠ Não foi possível salvar aqui: baixe um backup'},350);
 }
 /* registra alteração para o botão Desfazer */
 function commit(prefix){if(JSON.stringify(S.budgets)!==lastSnap){auditDiff(lastSnap,prefix);history.push(lastSnap);if(history.length>60)history.shift();lastSnap=JSON.stringify(S.budgets)}save()}
@@ -1469,7 +1504,7 @@ function undo(){const h=history.pop();if(h==null)return toast('Nada para desfaze
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',4200)}
 function modal(html){const m=$('#modal');m.innerHTML='<div>'+html+'</div>';m.style.display='block';return m.firstChild}
 const closeModal=()=>{$('#modal').style.display='none';$('#modal').innerHTML=''};
-function ask(msg,okLabel='Confirmar'){return new Promise(res=>{const m=modal(`<h3>${esc(msg)}</h3><div class="bar"><button class="btn pri" id="ok">${esc(okLabel)}</button><button class="btn" id="no">Cancelar</button></div>`);$('#ok',m).onclick=()=>{closeModal();res(true)};$('#no',m).onclick=()=>{closeModal();res(false)}})}
+function ask(msg,okLabel='Confirmar',noLabel='Cancelar'){return new Promise(res=>{const m=modal(`<h3>${esc(msg)}</h3><div class="bar"><button class="btn pri" id="ok">${esc(okLabel)}</button><button class="btn" id="no">${esc(noLabel)}</button></div>`);$('#ok',m).onclick=()=>{closeModal();res(true)};$('#no',m).onclick=()=>{closeModal();res(false)}})}
 
 /* ---------- download (funciona no link publicado e no arquivo local) ---------- */
 const dlCap=(window.claude&&window.claude.use)?window.claude.use('downloads').catch(()=>null):null;
@@ -1859,7 +1894,7 @@ function vBase(){
   <div class="card"><h2>Base SINAPI carregada</h2>${m?`<p><b>${esc(m.uf)} · ${esc(m.comp||'competência não informada')} · ${m.regime==='com'?'com':'sem'} desoneração</b><br>${SINAPI.items.length.toLocaleString('pt-BR')} registros · ${SINAPI.comp?Object.keys(SINAPI.comp).length.toLocaleString('pt-BR')+' composições analíticas':'sem composições analíticas (reimporte para incluí-las)'} · arquivo ${esc(m.file)} · importado em ${esc(m.when)}</p>`:`<div class="warn"><b>Nenhuma tabela SINAPI importada.</b> O app traz ${MODEL.length} serviços MODELO com preços estimativos, apenas para começar. Para orçar com SINAPI, importe o arquivo oficial ao lado.</div>`}</div>
   ${ctCard()}
   <div class="card"><h2>Atualizar preços do orçamento aberto</h2><p class="mut">Aplica os preços das bases atuais aos itens de <b>${esc(B().name)}</b> com mesmo código e fonte. Preços ajustados à mão são mantidos.</p><button class="btn pri" data-act="reprice">Atualizar preços</button></div>
-  <div class="card"><h2>Backup</h2><p class="mut">Seus dados ficam somente neste navegador. Baixe um backup com frequência, e para levar a outro computador. A tabela SINAPI e as bases estaduais não entram no backup: reimporte os arquivos delas.</p><div class="bar"><button class="btn" data-act="backup">Baixar backup</button><label class="btn" style="color:var(--ink);font-size:13.5px">Restaurar backup<input type="file" id="restore" accept=".json" hidden></label></div></div></div>
+  <div class="card"><h2>Backup</h2><p class="mut">${NUVEM?'Seus orçamentos ficam salvos na sua conta. Para trazer os de outro ConstruOrça, baixe o backup lá e restaure aqui.':'Seus dados ficam somente neste navegador. Baixe um backup com frequência, e para levar a outro computador.'} A tabela SINAPI e as bases estaduais não entram no backup: reimporte os arquivos delas.</p><div class="bar"><button class="btn" data-act="backup">Baixar backup</button><label class="btn" style="color:var(--ink);font-size:13.5px">Restaurar backup<input type="file" id="restore" accept=".json" hidden></label></div></div></div>
   <div><div class="card"><h2>Importar ou atualizar a tabela SINAPI</h2>
   <ol><li>No site da CAIXA, abra os downloads do SINAPI (<a href="https://www.caixa.gov.br/sinapi" target="_blank" rel="noopener">caixa.gov.br/sinapi</a>) e baixe o pacote mensal em formato <b>XLSX</b>.</li><li>Escolha abaixo o estado e o regime.</li><li>Selecione o arquivo: o <b>.zip</b> inteiro ou a planilha <b>SINAPI_Referência</b> (.xlsx).</li></ol>
   <div class="grid"><label>Estado (UF)<select id="uf">${UFS.map(u=>`<option ${u===(m?m.uf:'SP')?'selected':''}>${u}</option>`).join('')}</select></label><label>Regime<select id="reg"><option value="sem">Sem desoneração (CSD / ISD)</option><option value="com" ${m&&m.regime==='com'?'selected':''}>Com desoneração (CCD / ICD)</option></select></label></div>
@@ -1974,14 +2009,15 @@ document.addEventListener('keydown',e=>{
 });
 (async()=>{
   idb=await openDB();if(!idb)persistOK=false;
-  const s=await kvGet('state'),sn=await kvGet('sinapi');
+  let s=await kvGet('state');const sn=await kvGet('sinapi');
+  if(NUVEM)s=await nuvemAbrir(s);
   if(s&&s.budgets&&s.budgets.length)S=migrate(s);else{S.companies=[newCompany()];const b=newBudget();S.budgets=[b];S.cur=b.id;migrateCalc(migrateClients(S))}
-  userName=(await kvGet('user'))||'';
+  userName=(await kvGet('user'))||(NUVEM?NUVEM.nome:'');
   if(sn&&sn.items)SINAPI=sn;
   await loadExt();
   if(!B())S.cur=S.budgets[0].id;
   lastSnap=JSON.stringify(S.budgets);
-  $('#saved').textContent=persistOK?'✓ Salvamento automático':'⚠ Sem armazenamento: baixe um backup';
+  if(!NUVEM)$('#saved').textContent=persistOK?'✓ Salvamento automático':'⚠ Sem armazenamento: baixe um backup';
   render();
 })();
 /* ===== mão de obra/material, importação de projetos, IA de obra e memorial ===== */
