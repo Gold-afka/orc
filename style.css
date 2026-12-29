@@ -126,3 +126,66 @@ tr.stage td{background:var(--sel);font-weight:600}
 textarea{width:100%}
 .cx-grid>*{min-width:0}.cx-in select{flex:none}
 @media(max-width:600px){#cxuf{max-width:150px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+/* ===== celular ===== */
+nav i{display:none;font-style:normal}#navmore,[data-more]{display:none}
+@media(max-width:760px){
+input,select,textarea{font-size:16px!important}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none}
+.btn{min-height:42px;padding:8px 13px}.btn.sm{min-height:36px;padding:5px 10px;font-size:13px}
+a.btn{display:inline-flex;align-items:center}
+main{padding:10px 10px calc(150px + env(safe-area-inset-bottom))}
+header{padding:8px 12px;flex-wrap:nowrap;gap:10px}#saved{margin-left:auto;order:1;text-align:right;font-size:11px;line-height:1.2}header .aibtn{order:2;white-space:nowrap;min-height:38px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--navy);border-top:1px solid #35506c;padding:0 2px env(safe-area-inset-bottom)}
+nav button{display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:58px;padding:4px 2px;font-size:11px;line-height:1.1;border-radius:0;color:#dfe8f1}
+nav button i{display:block;font-size:19px}nav .e{display:none}
+nav .m1,nav #navmore{display:flex;order:1}nav.open button{display:flex}nav.open button:not(.m1):not(#navmore){height:64px;background:#203f60}
+nav button.on{background:#fff;color:var(--navy)}nav .m1:first-child{grid-column-start:1}
+input[type=file]{max-width:100%}
+#totals{bottom:calc(58px + env(safe-area-inset-bottom));padding:7px 14px;cursor:pointer;border-bottom:1px solid #35506c;justify-content:space-between}
+#totals>div:not(.big){display:none}#totals.open>div:not(.big){display:block}#totals .big{display:flex;align-items:center;gap:10px;width:100%;justify-content:space-between;order:9}#totals .big:before{content:"▴ detalhes";font-size:12px;color:#b9c8d8;order:2}#totals.open .big:before{content:"▾ fechar"}#totals .big strong{margin-left:auto}#totals strong{font-size:14px}#totals .big strong{font-size:20px}
+#toast{bottom:calc(120px + env(safe-area-inset-bottom));width:max-content}
+#modal{padding:10px 8px}#modal>div{padding:14px 12px}
+.bar{margin-bottom:12px}.bar>.search{flex-basis:100%}
+/* tela do orçamento: lançar e conferir primeiro, avisos depois */
+#view:has(#sheet){display:flex;flex-direction:column}#view:has(#sheet)>*{min-width:0}
+#view:has(#sheet)>#top,#view:has(#sheet)>#warn{order:5;margin-top:10px}
+.b-more>.btn:not(.keep),.b-more>span{display:none}.b-more [data-more]{display:inline-block}.b-more.open>.btn{display:inline-block}
+.b-more>#budSel{flex:1 1 100%}.b-more>.keep{flex:1 1 auto}
+.seg{width:100%;flex-wrap:nowrap}.seg button{flex:1;min-height:42px;padding:6px 5px;font-size:13px}
+#view label.chk select{flex:1;min-width:0}.b-launch>label.chk{flex:1 1 100%;flex-wrap:nowrap!important;white-space:nowrap}.b-launch>.btn{flex:1}
+#sug{max-height:50vh}#sug div{flex-wrap:wrap;padding:10px}#sug .d{flex:1 1 100%;order:-1;font-size:14.5px}
+/* tabelas em cartões */
+.tw:has(>.cards){background:none;border:0;max-height:none!important;overflow:visible}
+.cards,#sheet.cards{display:block;min-width:0!important}.cards thead{display:none}.cards tbody{display:flex;flex-direction:column;gap:10px}
+.cards tr{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.cards td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:4px 0;text-align:right;white-space:normal;background:none!important;min-width:0!important}
+.cards td:before{content:attr(data-l);color:var(--mut);font-size:12px;text-align:left;flex:none;max-width:45%}
+.cards td:empty,.cards td[data-l=""]:before{display:none}.cards td[data-l=""]{flex-wrap:wrap;justify-content:flex-start}
+.cards td .note{max-width:none;text-align:left}
+.cards tr.cur{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.bases.cards td:first-child,#clibody .cards td[data-l=Obra]{display:block;text-align:left}.bases.cards td:first-child:before,#clibody .cards td[data-l=Obra]:before{display:none}#clibody .cards td[data-l=Obra]{order:-1;font-size:15px}
+#list .cards td[data-l="Descrição"]{order:-1;text-align:left;font-weight:600}#list .cards td[data-l="Descrição"]:before{display:none}
+/* revisão do projeto importado */
+.review.cards td{flex-direction:column;align-items:stretch;text-align:left;gap:3px}.review.cards td:before{max-width:none}
+.review.cards td[data-l=Incluir]{flex-direction:row;justify-content:flex-start}.review.cards td[data-l=Incluir]:before{order:2;font-size:14px;color:var(--ink)}
+.review.cards tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}.review.cards td{grid-column:1/-1}.review.cards td[data-l=Fator],.review.cards td[data-l=Quantidade],.review.cards td[data-l="Un."]{grid-column:auto}
+.review.cards td input:not([type=checkbox]){width:100%;min-width:0!important}
+/* planilha do orçamento */
+#sheet.cards tr:not(.stage){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 8px}
+#sheet.cards td{flex-direction:column;align-items:stretch;justify-content:flex-end;text-align:left;gap:2px;padding:0;grid-column:span 3}
+#sheet.cards td:before{max-width:none;font-size:11px}
+#sheet.cards td[data-l=Item]{grid-column:span 1;font-weight:700}#sheet.cards td[data-l="Código"]{grid-column:span 5;display:block;text-align:right}#sheet.cards td[data-l="Código"] br{display:none}
+#sheet.cards td[data-l=Item]:before,#sheet.cards td[data-l="Código"]:before,#sheet.cards td.desc:before{display:none}
+#sheet.cards td.desc,#sheet.cards td.acts,#sheet.cards td.pc,#sheet.cards td.mut,#sheet.cards td.off{grid-column:1/-1}
+#sheet.cards td.ed input{border:1px solid var(--line);border-radius:5px;background:var(--cell);padding:8px;text-align:right;min-height:42px}
+#sheet.cards td.ed.txt input{text-align:left}#sheet.cards td.desc input:first-child{font-weight:600}#sheet.cards td.desc input.brand{font-size:13px!important;min-height:34px;padding:4px 8px;font-weight:400;background:#fff}
+#sheet.cards td.desc textarea{border:1px solid var(--line);border-radius:5px;background:var(--cell);padding:8px;font-weight:600;resize:vertical}
+#sheet.cards td.ed.man input{background:#ffe3b0}
+#sheet.cards td[data-l="Quantidade"]{grid-column:span 4}#sheet.cards td[data-l="Un."]{grid-column:span 2;order:0}#sheet.cards td.pc,#sheet.cards td.off{text-align:left}
+#sheet.cards td[data-l="Preço total"]{font-size:16px;text-align:right}#sheet.cards td[data-l="Preço unit. c/ BDI"]{font-size:15px}
+#sheet.cards td.acts{width:auto;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:6px}#sheet.cards .acts button{border:1px solid var(--line);border-radius:6px;min-width:42px;min-height:40px;font-size:15px;color:var(--ink);background:#fff}#sheet.cards .acts button[hidden]{display:none}
+#sheet.cards td[data-l=BDI]{order:8;grid-column:1/-1}#sheet.cards td.acts:last-child{order:9}
+#sheet.cards tr.stage{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--sel);border-color:#b9cbdc}#sheet.cards tr.stage td{flex:none;font-size:14px}#sheet.cards tr.stage td:before{display:none}#sheet.cards tr.stage td:nth-child(2){flex:1 1 70%}#sheet.cards tr.stage td:nth-child(2) input{padding:8px;background:#fff;border:1px solid var(--line);border-radius:5px}#sheet.cards tr.stage td.acts{margin-left:auto;margin-top:0}
+.cx-nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cx-nav .btn{white-space:nowrap;flex:none}
+#view label.chk{align-self:center}
+}

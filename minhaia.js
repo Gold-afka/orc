@@ -7,7 +7,9 @@ Use em "codigo" somente um código da lista do final, com a mesma unidade; se ne
 Responda SOMENTE com um bloco de código JSON válido, sem comentários, com ponto como separador decimal, neste formato:
 {"ambientes":[{"nome":"Sala","area_m2":12.5}],"itens":[{"pagina":${pages?pages[0]:1},"etapa":"Alvenaria","ambiente":"Sala","codigo":"M-ALV-002","descricao":"...","un":"m2","quantidade":10.5,"premissa":"como foi calculado","confianca":"alta|media|baixa"}],"alertas":["o que falta no projeto"]}
 LISTA DE SERVIÇOS (codigo|descrição|unidade):
-${catalogText()}`;
+${catalogText()}
+
+responda somente com o JSON no formato pedido`;
 /* número escrito por IA: 10.5, "10,5", "1.234,56 m²" */
 function aiNum(v){
   if(typeof v==='number')return isFinite(v)?v:0;

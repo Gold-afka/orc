@@ -1,10 +1,10 @@
-# OrçaObra - passagem do projeto (29/11/2026)
+# ConstruOrça (antes OrçaObra) - passagem do projeto (29/11/2026)
 
 ## Instruções para o Claude que vai continuar
 - Responder em português do Brasil.
 - Aplicativo de orçamento de obras em um único HTML, JavaScript puro, publicado como artifact no claude.ai.
 - NÃO reescrever do zero. Editar os arquivos-fonte e rodar `python3 build.py`, que gera o index.html.
-  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, minhaia, medir, ui4, clients, proposal, calcdata, calc, calcui, calc2, diario, estrut, apikey (.js).
+  Ordem de montagem: style.css; core, split, catalog, catalog2, bases, project, ui, ui3, photo, minhaia, medir, ui4, clients, proposal, calcdata, calc, calcui, calc2, diario, apikey, mobile (.js).
 - Ao publicar, declarar as capacidades do artifact: {"downloads":{}, "sample":{"images":true}}
   (downloads de arquivos e IA com leitura de imagens). O contrato usado era 0.2.99.
   Publicar primeiro como privado.
@@ -64,3 +64,9 @@
 - As duas funções valem para PDF e para imagens de planta, sem chave de API e sem servidor.
 - minhaia.js: botão "Ler com a minha IA" copia um pedido pronto (EXT_PROMPT, com a lista de serviços), a pessoa anexa a planta na IA que já usa e cola a resposta. parseAIReply aceita texto em volta, vírgula decimal, vírgula sobrando e resposta cortada. Unidade diferente da do serviço deixa o item desmarcado. As linhas entram por linesFromAI com l.ext=true.
 - medir.js: escala por página (cota conhecida ou 1:N), comprimento, área e contagem. Pontos em unidades da página em proj.med; cópia no IndexedDB "med:<arquivo>" (não entra no backup). applyMed() gera as linhas (l.med = chave) com suggestFor e preserva o serviço e o fator escolhidos. Paredes não descontam portas e janelas.
+
+## Novo nome, celular e fim da aba Estrutural (29/12/2026)
+- Nome na tela: ConstruOrça. NÃO renomear os identificadores internos: IndexedDB "orcaobra", localStorage "orcaobra.apikey" e app:"orcaobra" nos backups. Trocar qualquer um faz sumir os dados salvos ou recusar backups antigos.
+- A aba Estrutural saiu (estrut.js apagado, está no histórico do git). S.estr continua nos dados e backups, sem uso.
+- mobile.js + @media(max-width:760px) no style.css: menu inferior com "Mais", total recolhível, planilha/clientes/serviços/bases/revisão em cartões (data-l = nome da coluna). Coluna nova na planilha: conferir o cartão no celular.
+- manifest.webmanifest e icons/ permitem "Adicionar à tela inicial". Não há service worker (precisa de internet para abrir).
