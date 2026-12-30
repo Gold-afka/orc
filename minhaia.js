@@ -145,23 +145,21 @@ function copyNow(text,host){
   host.appendChild(t);t.focus({preventScroll:true});t.select();t.setSelectionRange(0,text.length);let ok=false;try{ok=document.execCommand('copy')}catch(_){}
   t.remove();if(f&&f.focus)f.focus({preventScroll:true});return ok;
 }
-const extGoHtml=site=>`${site.url?`<a class="btn pri" id="xgo" href="${site.url}" target="_blank" rel="noopener noreferrer">Copiar pergunta e abrir ${site.n} ↗</a>`:''}<button class="btn${site.url?'':' pri'}" id="xcp">${site.url?'Só copiar':'Copiar pergunta'}</button>`;
-const extAskHtml=site=>`<div class="bar" role="group" aria-label="Minha IA de preferência"><span class="mut">Minha IA:</span>${AI_SITES.map(x=>`<button class="btn sm${x===site?' pri':''}" data-aisite="${x.id}" aria-pressed="${x===site}">${x.n}</button>`).join('')}</div>
-  <label class="chk"><input type="checkbox" id="xfull" ${extAsked?'':'checked'}> Enviar junto os dados do orçamento <span class="mut">(desmarque para continuar uma conversa já aberta na sua IA)</span></label>
-  <div class="bar" id="xacts">${extGoHtml(site)}</div>
-  <div class="warn" id="xmsg" role="status" style="display:none"></div><textarea id="xman" rows="5" readonly style="display:none;width:100%" aria-label="Texto para copiar"></textarea>
-  <details id="xback" ${extAsked?'open':''}><summary class="mut">Guardar a resposta aqui (opcional)</summary><textarea id="xans" rows="4" style="width:100%" placeholder="Cole aqui a resposta da sua IA" aria-label="Resposta da IA"></textarea><div class="bar"><button class="btn" id="xkeep">Guardar na conversa</button></div></details>
-  <div class="bar"><button class="btn" id="aclear">Limpar conversa</button><button class="btn" id="no">Fechar</button></div>`;
-function extAskBind(m,bubble,log){
-  const aq=$('#aq',m),say=t=>{const e=$('#xmsg',m);e.textContent=t;e.style.display=t?'block':'none'};
+/* peças comuns às telas que usam a IA de preferência (IA de Obra e Memorial) */
+const aiModeBar=(ext,app)=>`<div class="bar" role="group" aria-label="Como usar a IA"><button class="btn sm${ext?' pri':''}" data-aimode="ext" aria-pressed="${ext}">Usar a minha IA</button><button class="btn sm${ext?'':' pri'}" data-aimode="app" aria-pressed="${!ext}">${app}</button></div>`;
+const extSitesHtml=()=>`<div class="bar" role="group" aria-label="Minha IA de preferência"><span class="mut">Minha IA:</span>${AI_SITES.map(x=>`<button class="btn sm${x===aiSite()?' pri':''}" data-aisite="${x.id}" aria-pressed="${x===aiSite()}">${x.n}</button>`).join('')}</div>`;
+const extGoHtml=(site,what)=>`${site.url?`<a class="btn pri" id="xgo" href="${site.url}" target="_blank" rel="noopener noreferrer">Copiar ${what} e abrir ${site.n} ↗</a>`:''}<button class="btn${site.url?'':' pri'}" id="xcp">${site.url?'Só copiar':'Copiar '+what}</button>`;
+const extActsHtml=what=>`<div class="bar" id="xacts">${extGoHtml(aiSite(),what)}</div><div class="warn" id="xmsg" role="status" style="display:none"></div><textarea id="xman" rows="5" readonly style="display:none;width:100%" aria-label="Texto para copiar"></textarea>`;
+/* liga a escolha da IA e os botões de copiar; getText() devolve '' quando falta algo (e já avisa) */
+function extBind(m,what,done,getText,onSite){
+  const say=t=>{const e=$('#xmsg',m);e.textContent=t;e.style.display=t?'block':'none'};
   const copy=()=>{
-    const q=aq.value.trim(),site=aiSite();$('#xman',m).style.display='none';
-    if(!q){say('Escreva a pergunta ou toque em uma das sugestões.');aq.focus();return false}
-    const text=extAskText(q,$('#xfull',m).checked);extAsked=q;$('#xback',m).open=true;
-    const done=()=>say(`Pergunta copiada. Cole em ${site.url?site.n:'sua IA'} (Ctrl+V ou "Colar") e envie.`);
+    const site=aiSite();$('#xman',m).style.display='none';
+    const text=getText();if(!text)return false;
+    const ok=()=>say(`${done} Cole em ${site.url?site.n:'sua IA'} (Ctrl+V ou "Colar") e envie.`);
     const manual=()=>{const t=$('#xman',m);t.value=text;t.style.display='block';t.focus();t.select();say('O navegador não deixou copiar sozinho. Copie o texto abaixo e cole na sua IA.')};
-    if(copyNow(text,m)){done();return true}
-    if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,manual);else manual();
+    if(copyNow(text,m)){ok();return true}
+    if(navigator.clipboard)navigator.clipboard.writeText(text).then(ok,manual);else manual();
     return false; /* sem cópia garantida, não sai da página */
   };
   $('#xacts',m).onclick=e=>{
@@ -169,10 +167,23 @@ function extAskBind(m,bubble,log){
     else if(e.target.closest('#xgo')&&!copy())e.preventDefault();
   };
   m.querySelectorAll('[data-aisite]').forEach(x=>x.onclick=()=>{
-    setPref('site',x.dataset.aisite);say('');$('#xfull',m).checked=true; /* IA nova ainda não conhece o orçamento */
+    setPref('site',x.dataset.aisite);say('');if(onSite)onSite();
     m.querySelectorAll('[data-aisite]').forEach(y=>{y.classList.toggle('pri',y===x);y.setAttribute('aria-pressed',y===x)});
-    $('#xacts',m).innerHTML=extGoHtml(aiSite());
+    $('#xacts',m).innerHTML=extGoHtml(aiSite(),what);
   });
+  return say;
+}
+const extAskHtml=()=>`${extSitesHtml()}
+  <label class="chk"><input type="checkbox" id="xfull" ${extAsked?'':'checked'}> Enviar junto os dados do orçamento <span class="mut">(desmarque para continuar uma conversa já aberta na sua IA)</span></label>
+  ${extActsHtml('pergunta')}
+  <details id="xback" ${extAsked?'open':''}><summary class="mut">Guardar a resposta aqui (opcional)</summary><textarea id="xans" rows="4" style="width:100%" placeholder="Cole aqui a resposta da sua IA" aria-label="Resposta da IA"></textarea><div class="bar"><button class="btn" id="xkeep">Guardar na conversa</button></div></details>
+  <div class="bar"><button class="btn" id="aclear">Limpar conversa</button><button class="btn" id="no">Fechar</button></div>`;
+function extAskBind(m,bubble,log){
+  const aq=$('#aq',m);
+  const say=extBind(m,'pergunta','Pergunta copiada.',()=>{
+    const q=aq.value.trim();if(!q){say('Escreva a pergunta ou toque em uma das sugestões.');aq.focus();return ''}
+    extAsked=q;$('#xback',m).open=true;return extAskText(q,$('#xfull',m).checked);
+  },()=>{$('#xfull',m).checked=true}); /* IA nova ainda não conhece o orçamento */
   m.querySelectorAll('[data-quick]').forEach(x=>x.onclick=()=>{aq.value=x.dataset.quick;say('');aq.focus()});
   $('#xkeep',m).onclick=()=>{
     const a=$('#xans',m).value.trim(),q=extAsked||aq.value.trim();
@@ -184,4 +195,50 @@ function extAskBind(m,bubble,log){
   };
   $('#aclear',m).onclick=()=>{chat=[];extAsked='';log.textContent='';$('#xfull',m).checked=true;say('')};
   $('#no',m).onclick=closeModal;
+}
+
+/* ----- Memorial com a IA de preferência ----- */
+const memoAsked={}; /* id do orçamento -> escopo na hora da cópia, para avisar se o orçamento mudar depois */
+function parseMemoReply(text){
+  let t=String(text||'').replace(/[\u200b\ufeff]/g,'').replace(/\u00a0/g,' ');
+  if(!/"ambientes"|"objeto"/.test(t)&&/[“”]/.test(t))t=t.replace(/[“”]/g,'"');
+  const out={ambientes:[],objeto:'',cut:false,found:false};
+  for(const b of jsonBlocks(t)){
+    const s=b.s.replace(/"(?:\\.|[^"\\])*"/g,x=>x.replace(/\r?\n/g,'\\n').replace(/\t/g,' '));
+    let d;try{d=JSON.parse(s)}catch(_){try{d=JSON.parse(fixJson(s))}catch(_){continue}}
+    for(const x of Array.isArray(d)?d:[d]){
+      if(!x||typeof x!=='object')continue;
+      if(Array.isArray(x.ambientes)||typeof x.objeto==='string'){out.ambientes.push(...(Array.isArray(x.ambientes)?x.ambientes:[]));if(typeof x.objeto==='string')out.objeto=x.objeto}
+      else if('texto' in x)out.ambientes.push(x);
+      else continue;
+      out.found=true;out.cut=out.cut||b.cut;
+    }
+  }
+  return out;
+}
+function memoDialog(){
+  const b=B(),memo=memoOf(b);if(!allItems(b).length)return toast('O orçamento não tem serviços.');
+  const ext=aiMode()==='ext',has=memo.general||b.rooms.some(r=>r.text);
+  const m=modal(`<h3>✨ Redigir o memorial com IA</h3>${aiModeBar(ext,'Redigir aqui no app')}
+  <p class="mut">${ext?'Use a IA que você já tem, sem chave e sem custo no app. O pedido leva o nome da obra, o cliente, o endereço, os ambientes e os serviços (sem preços), e só a IA que você escolher recebe.':window.claude?'Usa a sua conta do Claude e conta nos limites do seu plano.':'Neste site, a IA usa a sua chave da API da Anthropic (cadastre abaixo).'} Revise os textos antes de enviar.</p>
+  ${b.rooms.some(r=>r.items.length)?'':'<div class="warn">Nenhum ambiente tem serviços marcados: a IA vai redigir só o texto do Objeto.</div>'}${has?'<div class="warn">Os textos atuais do Objeto e dos ambientes serão substituídos.</div>':''}
+  ${ext?`<ol class="steps"><li><b>Copie o pedido e cole na sua IA</b>${extSitesHtml()}${extActsHtml('pedido')}</li>
+  <li><b>Copie a resposta inteira da IA e cole aqui</b><textarea id="xans" rows="6" style="width:100%" placeholder='Cole aqui a resposta, que começa com {"objeto": ...' aria-label="Resposta da IA"></textarea><div class="warn" id="xe" role="alert" style="display:none"></div></li></ol>
+  <div class="bar"><button class="btn gold" id="ok">Preencher o memorial</button><button class="btn" id="no">Fechar</button></div>`
+  :keyBox()+'<div class="bar"><button class="btn pri" id="ok">Redigir agora</button><button class="btn" id="no">Fechar</button></div>'}`);
+  m.querySelectorAll('[data-aimode]').forEach(x=>x.onclick=()=>{setPref('modo',x.dataset.aimode);memoDialog()});
+  $('#no',m).onclick=closeModal;
+  if(!ext){$('#ok',m).onclick=memoAI;return}
+  extBind(m,'pedido','Pedido copiado.',()=>{memoAsked[b.id]=scopeSig(b);return memoPrompt(b)});
+  const err=t=>{const e=$('#xe',m);e.textContent=t;e.style.display=t?'block':'none'};
+  $('#ok',m).onclick=()=>{
+    const v=$('#xans',m).value;if(!v.trim())return err('Cole a resposta da IA antes de continuar.');
+    if(v.includes('Responda SOMENTE com JSON, repetindo'))return err('Este é o pedido, não a resposta. Cole o pedido na sua IA e traga de volta o que ela responder.');
+    const d=parseMemoReply(v);
+    if(!d.found)return err('Não encontrei os textos nesta resposta. Copie a resposta inteira, incluindo as chaves { }. Se a IA respondeu em texto comum, peça: "responda somente com o JSON no formato pedido".');
+    const r=applyMemoText(b,d,memoAsked[b.id]);
+    if(!r.ok)return err('A resposta não corresponde aos ambientes deste orçamento. Confira se é a resposta certa ou copie o pedido de novo.');
+    closeModal();if(tab==='memo')vMemo();
+    toast(r.miss.length?`Memorial preenchido, mas sem texto da IA para: ${r.miss.map(x=>x.name).join(', ')}.${d.cut?' A resposta veio cortada.':''}`:'Memorial preenchido. Revise antes de enviar.');
+  };
 }
