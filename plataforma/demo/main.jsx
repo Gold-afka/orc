@@ -22,6 +22,8 @@ import Precos from '@/app/(app)/precos/page'
 import Assinatura from '@/app/(app)/minha-assinatura/page'
 import Conta from '@/app/(app)/conta/page'
 import Avisos from '@/app/(app)/avisos/page'
+import Treinamento from '@/app/(app)/treinamento/page'
+import AdminTreinamento from '@/app/(app)/admin/treinamento/page'
 import Admin from '@/app/(app)/admin/page'
 import { lerOrcamento, lerPorLink } from '@/app/(app)/orcamentos/dados'
 import { brl } from '@/lib/formato'
@@ -54,7 +56,7 @@ async function baixarPdf(url) {
 }
 
 const FORA = { '/': Home, '/cadastro': Cadastro, '/login': Login, '/nova-senha': NovaSenha, '/recuperar': Recuperar, '/confirme-email': Confirme, '/termos': Termos, '/privacidade': Privacidade, '/fatura': Fatura, '/proibido': Proibido }
-const DENTRO = { '/painel': Painel, '/construorca': ConstruOrca, '/orcamentos': Orcamentos, '/orcamentos/novo': Novo, '/clientes': Clientes, '/precos': Precos, '/minha-assinatura': Assinatura, '/conta': Conta, '/avisos': Avisos, '/admin': Admin }
+const DENTRO = { '/painel': Painel, '/construorca': ConstruOrca, '/orcamentos': Orcamentos, '/orcamentos/novo': Novo, '/clientes': Clientes, '/precos': Precos, '/minha-assinatura': Assinatura, '/conta': Conta, '/avisos': Avisos, '/admin': Admin, '/treinamento': Treinamento, '/admin/treinamento': AdminTreinamento }
 async function montar(r) {
   const [c, q] = r.split('?')
   if (c.startsWith('/p/')) { await baixarPdf(c); return <main className="p-8 text-center"><p>O PDF do orçamento foi baixado.</p><a className="btn-s mt-4" href="/">Ir para o início</a></main> }

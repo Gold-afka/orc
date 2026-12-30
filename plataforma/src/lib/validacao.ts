@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { TIPOS } from './formato'
+import { ASSUNTOS } from './treinamento'
 
 export type Estado = { erro?: string; ok?: string; campos?: Record<string, string> } | undefined
 
@@ -35,6 +36,12 @@ export const preco = z.object({
   descricao: texto(500).min(1, 'Informe a descrição'),
   unidade: texto(12).min(1, 'Informe a unidade'),
   preco: valor,
+})
+
+export const video = z.object({
+  titulo: texto(160).min(1, 'Informe o título'),
+  assunto: z.enum(ASSUNTOS as [string, ...string[]], 'Escolha o assunto'),
+  descricao: opcional(1000),
 })
 
 export const orcamento = z.object({
