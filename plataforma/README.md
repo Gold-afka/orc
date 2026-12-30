@@ -1,6 +1,6 @@
 # Plataforma ConstruOrça
 
-Site com cadastro, login, teste de 30 dias, assinatura e painel administrativo, com o aplicativo ConstruOrça (raiz deste repositório) dentro da área logada. Os dados do aplicativo ficam salvos na conta da pessoa.
+Site com cadastro, login, teste de 15 dias, assinatura e painel administrativo, com o aplicativo ConstruOrça (raiz deste repositório) dentro da área logada. Os dados do aplicativo ficam salvos na conta da pessoa.
 
 Next.js 16, Tailwind 4, Supabase (PostgreSQL e Auth), Asaas, Resend e Vercel.
 
@@ -42,6 +42,7 @@ npm run demo                 # refaz a pasta ../demo; rode quando mudar telas ou
 ## Diferenças em relação à especificação
 
 - O usuário comum não consegue mudar o próprio papel, status ou marcar um preço como global. No script original isso era possível pela API.
-- O gatilho que cria perfil e teste de 30 dias foi incluído; ele não estava no script.
+- O gatilho que cria perfil e teste de 15 dias foi incluído; ele não estava no script.
 - O logo da empresa fica na tabela `profiles` e o PDF é gerado na hora, então o Supabase Storage não é usado.
+- A degustação é de 15 dias, como o usuário definiu em 30/12/2026 (a especificação dizia 30). Por isso a descrição do plano anual não cita mais "30 dias grátis".
 - O plano Empresa aparece como "sob consulta": vários usuários na mesma empresa ainda não existe.

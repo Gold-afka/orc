@@ -3,7 +3,7 @@
 --   * o usuário comum não consegue mudar o próprio papel, status, e-mail nem marcar preço como global;
 --   * orçamento só é gravado por salvar_orcamento(), que refaz as contas no banco;
 --   * o bloqueio por vencimento vale no banco, então não dá para contornar chamando a API direto;
---   * inclui o gatilho que cria o perfil e o teste de 30 dias quando o e-mail é confirmado.
+--   * inclui o gatilho que cria o perfil e o teste de 15 dias quando o e-mail é confirmado.
 
 create schema if not exists private;
 revoke all on schema private from public;
@@ -45,7 +45,7 @@ create table public.plans (
 );
 insert into public.plans (slug, nome, preco, periodo, descricao) values
   ('mensal', 'Mensal', 49.90, 'mensal', 'Todos os recursos, orçamentos ilimitados, nuvem, PDF e suporte'),
-  ('anual', 'Anual', 497.00, 'anual', 'Tudo do mensal + 30 dias grátis + prioridade no suporte'),
+  ('anual', 'Anual', 497.00, 'anual', 'Tudo do mensal, com desconto sobre 12 mensalidades e prioridade no suporte'),
   ('empresa', 'Empresa', 0.00, 'custom', 'Multiusuário, painel admin, banco de preços da empresa e suporte dedicado')
 on conflict (slug) do nothing;
 
@@ -210,7 +210,7 @@ language sql stable security definer set search_path = '' as $$
   select coalesce((select acesso from private.situacao(auth.uid())), false)
 $$;
 
--- Cria o perfil junto com a conta e inicia o teste de 30 dias quando o e-mail é confirmado.
+-- Cria o perfil junto com a conta e inicia o teste de 15 dias quando o e-mail é confirmado.
 create function private.sincronizar_usuario() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -234,7 +234,7 @@ begin
 
   if new.email_confirmed_at is not null then
     insert into public.subscriptions (user_id, plan_id, vencimento, status)
-    select new.id, id, now() + interval '30 days', 'trial' from public.plans where slug = 'mensal'
+    select new.id, id, now() + interval '15 days', 'trial' from public.plans where slug = 'mensal'
     on conflict (user_id) do nothing;
   end if;
   return new;

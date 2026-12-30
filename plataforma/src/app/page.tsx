@@ -25,8 +25,9 @@ const PASSOS: [string, string][] = [
   ['Acompanhe sua assinatura', 'Veja o vencimento e renove quando quiser.'],
 ]
 const PERGUNTAS: [string, string][] = [
-  ['Preciso de cartão para testar?', 'Não. O teste dura 30 dias, com acesso completo, e não gera cobrança automática.'],
-  ['O que acontece quando o teste ou a assinatura vence?', 'O acesso fica bloqueado, mas nada é apagado. Quando você paga, tudo volta como estava.'],
+  ['Como funciona a degustação?', 'São 15 dias grátis com acesso completo, contados da confirmação do e-mail. Não pede cartão e não gera cobrança automática.'],
+  ['E depois dos 15 dias?', 'Para continuar criando orçamentos e gerando PDF, você ou sua empresa precisa comprar um plano. O que você já fez continua salvo.'],
+  ['O que acontece quando a assinatura vence?', 'Você ainda consulta seus dados, mas não cria, edita nem gera PDF. Nada é apagado e, quando você paga, tudo volta como estava.'],
   ['Quais são as formas de pagamento?', 'Pix, boleto ou cartão de crédito, processados pelo Asaas.'],
   ['Posso cancelar?', 'Sim, na tela Minha assinatura. Você continua usando até o fim do período já pago.'],
   ['Outras pessoas veem meus orçamentos?', 'Não. Cada usuário só acessa os próprios dados. Seu cliente só vê o PDF que você enviar.'],
@@ -55,7 +56,7 @@ async function Planos() {
       <p className="mt-1 min-h-6 text-marinho/70">{p.periodo === 'anual' && `Equivale a ${brl(p.preco / 12)} por mês`}</p>
       <p className="mb-6 mt-3 flex-1">{p.descricao}.</p>
       {p.periodo === 'custom' ? <a href={contato} className="btn-s">Falar com a gente</a>
-        : <Link href="/cadastro" className="btn-p">Começar 30 dias grátis</Link>}
+        : <Link href="/cadastro" className="btn-p">Começar 15 dias grátis</Link>}
     </article>
   ))
 }
@@ -71,7 +72,7 @@ export default function Home() {
               <a key={h} href={h} className="hidden hover:underline md:inline">{t}</a>
             ))}
             <Link href="/login" className="inline-flex min-h-11 items-center px-3 font-semibold hover:underline">Entrar</Link>
-            <Link href="/cadastro" className="btn-p btn-sm hidden sm:inline-flex">Começar 30 dias grátis</Link>
+            <Link href="/cadastro" className="btn-p btn-sm hidden sm:inline-flex">Começar 15 dias grátis</Link>
           </nav>
         </div>
       </header>
@@ -81,8 +82,8 @@ export default function Home() {
             <div>
               <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Pare de perder tempo fazendo orçamento no papel</h1>
               <p className="mt-6 max-w-[52ch] text-lg leading-relaxed text-white/85">Com o ConstruOrça você monta orçamentos completos, com SINAPI, BDI e impostos, salva tudo na sua conta e manda o PDF para o cliente.</p>
-              <Link href="/cadastro" className="btn-p mt-8 min-h-14 w-full px-8 text-lg sm:w-auto">Começar 30 dias grátis</Link>
-              <p className="mt-3 text-white/75">Sem cartão e sem cobrança automática.</p>
+              <Link href="/cadastro" className="btn-p mt-8 min-h-14 w-full px-8 text-lg sm:w-auto">Começar 15 dias grátis</Link>
+              <p className="mt-3 text-white/75">Degustação completa, sem cartão. Depois dos 15 dias, é só comprar um plano para continuar.</p>
             </div>
             <figure className="rounded-xl bg-white p-5 text-marinho sm:p-7">
               <figcaption className="flex items-baseline justify-between gap-4 border-b-4 border-laranja pb-3">
@@ -135,7 +136,7 @@ export default function Home() {
         <section id="planos" className="scroll-mt-16 bg-azul px-5 py-16 text-white lg:py-20">
           <div className="mx-auto max-w-6xl">
             <h2 className="tit">Planos</h2>
-            <p className="mt-2 text-white/85">Teste 30 dias grátis antes de escolher.</p>
+            <p className="mt-2 text-white/85">Experimente tudo por 15 dias grátis. Depois da degustação, escolha um plano para continuar usando.</p>
             <div className="mt-10 grid gap-5 lg:grid-cols-3">
               <Suspense fallback={<p>Carregando os planos…</p>}><Planos /></Suspense>
             </div>
@@ -153,7 +154,7 @@ export default function Home() {
                 </details>
               ))}
             </div>
-            <Link href="/cadastro" className="btn-p mt-10 w-full sm:w-auto">Começar 30 dias grátis</Link>
+            <Link href="/cadastro" className="btn-p mt-10 w-full sm:w-auto">Começar 15 dias grátis</Link>
           </div>
         </section>
       </main>

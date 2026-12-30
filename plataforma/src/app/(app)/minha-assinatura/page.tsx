@@ -26,13 +26,16 @@ export default async function Assinatura() {
       <h1 className="tit">Minha assinatura</h1>
       {!eu.acesso && (
         <div role="alert" className="mt-5 rounded-xl border-2 border-alerta bg-white p-5">
-          <p className="text-lg font-bold text-alerta">{suspensa ? 'Sua conta está suspensa' : eu.vencimento ? `Seu acesso venceu em ${data(eu.vencimento)}` : 'Seu acesso está bloqueado'}</p>
+          <p className="text-lg font-bold text-alerta">{suspensa ? 'Sua conta está suspensa' : eu.vencimento ? `${eu.plano ? 'Seu acesso venceu' : 'Sua degustação de 15 dias terminou'} em ${data(eu.vencimento)}` : 'Seu acesso está bloqueado'}</p>
           <p className="mt-1">{suspensa ? 'Fale com o suporte para resolver.' : <>
-            {eu.orcamentos === 1 ? 'Seu orçamento continua salvo' : eu.orcamentos > 1 ? `Seus ${eu.orcamentos} orçamentos continuam salvos` : 'Seus dados continuam salvos'} e o acesso volta assim que o pagamento for confirmado.</>}</p>
+            {eu.orcamentos === 1 ? 'Seu orçamento continua salvo' : eu.orcamentos > 1 ? `Seus ${eu.orcamentos} orçamentos continuam salvos` : 'Seus dados continuam salvos'} e o acesso volta assim que você comprar um plano e o pagamento for confirmado.</>}</p>
         </div>
       )}
+      {eu.acesso && eu.situacao === 'trial' && !eu.admin && (
+        <p className="mt-5 rounded-xl bg-laranja/15 px-4 py-3"><strong>Sua degustação grátis vai até {data(eu.vencimento)}.</strong> Para continuar usando depois dessa data, compre um plano abaixo. Quem compra antes não perde os dias que faltam.</p>
+      )}
       <dl className="cartao mt-5 grid grid-cols-2 gap-5 sm:grid-cols-4">
-        <div><dt className="text-marinho/70">Plano</dt><dd className="mt-1 font-bold">{eu.plano ?? (eu.admin ? 'Administrador' : 'Teste de 30 dias')}</dd></div>
+        <div><dt className="text-marinho/70">Plano</dt><dd className="mt-1 font-bold">{eu.plano ?? (eu.admin ? 'Administrador' : 'Degustação de 15 dias')}</dd></div>
         <div><dt className="text-marinho/70">Situação</dt><dd className="mt-1"><span className={`selo ${SITUACOES[eu.situacao].cor}`}>{SITUACOES[eu.situacao].nome}</span></dd></div>
         <div><dt className="text-marinho/70">Início</dt><dd className="num mt-1 font-bold">{data(eu.inicio) || 'Sem data'}</dd></div>
         <div><dt className="text-marinho/70">Vencimento</dt><dd className="num mt-1 font-bold">{data(eu.vencimento) || 'Sem data'}</dd></div>
@@ -47,7 +50,7 @@ export default async function Assinatura() {
 
       {!suspensa && !eu.admin && (
         <details className="cartao mt-5" open={!aberta}>
-          <summary className="flex min-h-11 items-center text-lg font-bold">{aberta ? 'Trocar plano ou forma de pagamento' : eu.situacao === 'trial' ? 'Assinar' : 'Renovar assinatura'}</summary>
+          <summary className="flex min-h-11 items-center text-lg font-bold">{aberta ? 'Trocar plano ou forma de pagamento' : eu.plano ? 'Renovar assinatura' : 'Comprar um plano'}</summary>
           <Formulario acao={assinar} botao="Ir para o pagamento" className="mt-4 grid gap-4 sm:grid-cols-2" classeBotao="btn-p sm:justify-self-start"
             confirmar={aberta ? 'A assinatura atual será encerrada e uma nova será criada. O período já pago continua valendo. Continuar?' : undefined}>
             <Selecao rotulo="Plano" name="plano" opcoes={opcoes} defaultValue={planos.data!.find((p) => p.id === assinatura.data?.plan_id)?.slug ?? 'mensal'} />

@@ -120,12 +120,12 @@ describe('isolamento entre usuários', () => {
 })
 
 describe('teste, vencimento e bloqueio', () => {
-  it('o teste de 30 dias só começa com o e-mail confirmado', async () => {
+  it('o teste de 15 dias só começa com o e-mail confirmado', async () => {
     const id = '00000000-0000-0000-0000-00000000000c'
     await raiz(`insert into auth.users values ($1, 'c@x.com', '{"tipo":"hacker"}', null)`, [id])
     expect((await situacao(id)).acesso).toBe(false)
     await raiz('update auth.users set email_confirmed_at = now() where id = $1', [id])
-    expect(await situacao(id)).toMatchObject({ acesso: true, situacao: 'trial', dias: 30 })
+    expect(await situacao(id)).toMatchObject({ acesso: true, situacao: 'trial', dias: 15 })
   })
   it('vencido bloqueia toda escrita, mas mantém os dados e a consulta', async () => {
     const id = await salvar(ANA, orc())
