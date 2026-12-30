@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { calcular, totalItem } from '@/lib/calculo'
 import { csv } from '@/lib/csv'
 import { lerNumero, whatsapp } from '@/lib/formato'
+import { lerYoutube } from '@/lib/treinamento'
 import { cadastro, caminhoInterno, lerDocumento, termo } from '@/lib/validacao'
 
 describe('cálculo na tela', () => {
@@ -39,4 +40,10 @@ it('limpa a busca, o CSV e o número do WhatsApp', () => {
   expect(termo('a,b)%*"')).toBe('a b')
   expect(csv([['=1+1', 'a"b', 1.5]])).toBe('\ufeff"\'=1+1";"a""b";1,5')
   expect(whatsapp('(11) 91234-5678', 'oi')).toBe('https://wa.me/5511912345678?text=oi')
+})
+it('acha o vídeo em qualquer formato de link do YouTube', () => {
+  for (const l of ['https://youtu.be/abc_DEF-123?si=x', 'https://www.youtube.com/watch?v=abc_DEF-123&t=5s', 'https://m.youtube.com/watch?app=desktop&v=abc_DEF-123',
+    'https://youtube.com/shorts/abc_DEF-123', 'https://studio.youtube.com/video/abc_DEF-123/edit', '<iframe src="https://www.youtube.com/embed/abc_DEF-123">'])
+    expect(lerYoutube(l)).toBe('abc_DEF-123')
+  for (const l of ['', 'abc', 'https://vimeo.com/123456789', 'https://www.youtube.com/@canal', 'https://youtu.be/curto']) expect(lerYoutube(l)).toBeNull()
 })

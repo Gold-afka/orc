@@ -169,6 +169,37 @@ describe('dados do aplicativo', () => {
   })
 })
 
+describe('treinamento', () => {
+  const novo = (u: string, y: string, assunto = 'Orçamentos') =>
+    como(u, `insert into training_videos (youtube_id, titulo, assunto) values ($1, $1, $2) returning id`, [y, assunto])
+  const ordem = async (u: string) => (await como(u, 'select youtube_id y from training_videos order by ordem')).map((v) => v.y[0]).join('')
+  afterEach(() => raiz('delete from training_videos'))
+
+  it('só o admin grava, e só quem tem acesso assiste', async () => {
+    const [{ id }] = await novo(ADM, 'aaaaaaaaaaa')
+    await expect(novo(ANA, 'bbbbbbbbbbb')).rejects.toThrow(/row-level security/)
+    expect(await como(ANA, `update training_videos set titulo = 'x' returning id`)).toEqual([])
+    expect(await como(ANA, 'delete from training_videos returning id')).toEqual([])
+    await expect(como(ANA, 'select mover_video($1, true)', [id])).rejects.toThrow(/Somente administradores/)
+    expect(await ordem(ANA)).toBe('a')
+    await vencer(ANA)
+    expect(await ordem(ANA)).toBe('')
+    await expect(como(null, 'select * from training_videos')).rejects.toThrow(/permission denied/)
+  })
+  it('sobe e desce dentro do assunto, e recusa vídeo repetido', async () => {
+    const ids: Record<string, string> = {}
+    for (const [l, a] of [['a', 'Orçamentos'], ['x', 'SINAPI e preços'], ['b', 'Orçamentos'], ['c', 'Orçamentos']]) ids[l] = (await novo(ADM, l.repeat(11), a))[0].id
+    const mover = (l: string, subir: boolean) => como(ADM, 'select mover_video($1, $2)', [ids[l], subir])
+    await mover('b', true)
+    expect(await ordem(ANA)).toBe('bxac')
+    await mover('b', true); await mover('x', false) // já estão na ponta
+    expect(await ordem(ANA)).toBe('bxac')
+    await mover('a', false)
+    expect(await ordem(ANA)).toBe('bxca')
+    await expect(novo(ADM, 'aaaaaaaaaaa')).rejects.toThrow(/duplicate key/)
+  })
+})
+
 describe('Asaas', () => {
   let n = 0, sub = ''
   const evento = async (event: string, pay: object = {}, id = `evt_${++n}`) =>

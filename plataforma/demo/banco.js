@@ -1,7 +1,8 @@
-// PostgreSQL de verdade no navegador (PGlite), com a mesma migração do Supabase.
+// PostgreSQL de verdade no navegador (PGlite), com as mesmas migrações do Supabase.
 // Cada consulta roda com o papel e o usuário da sessão, então as regras de acesso valem aqui também.
 import { PGlite } from '@electric-sql/pglite'
 import migracao from '../supabase/migrations/20261229000001_inicial.sql?raw'
+import treinamento from '../supabase/migrations/20261230000001_treinamento.sql?raw'
 import { CONTAS, exemplos } from './exemplos.js'
 
 const NOME = 'construorca-teste-1', SESSAO = 'construorca-teste.sessao'
@@ -38,6 +39,8 @@ export async function abrir() {
     await exemplos(tx)
   })
   else await quinzeDias()
+  const [{ videos }] = await raiz(`select to_regclass('public.training_videos') is not null videos`)
+  if (!videos) await db.transaction((tx) => tx.exec(treinamento)) // também para quem já tinha aberto a versão de teste antes
   if (sessao.id && !(await raiz('select 1 from auth.users where id = $1', [sessao.id])).length) sessao.id = null
 }
 // Quem abriu a versão de teste quando a degustação era de 30 dias passa para 15, sem perder os dados.

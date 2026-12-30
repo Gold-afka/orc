@@ -30,7 +30,8 @@ export default async function Admin({ searchParams }: PageProps<'/admin'>) {
   const url = (o: Record<string, string>) => `/admin?${new URLSearchParams({ ...(q && { q }), f: filtro, ...o })}`
   return (
     <>
-      <h1 className="tit">Administração</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="tit">Administração</h1>
+        <Link href="/admin/treinamento" className="btn-s btn-sm">Vídeos de treinamento</Link></div>
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_20rem]">
         <section className="cartao">
           <h2 className="text-lg font-bold">Receita recebida</h2>

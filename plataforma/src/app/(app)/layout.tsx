@@ -10,7 +10,7 @@ export const metadata = { robots: { index: false } }
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const { eu } = await exigirLogin()
   const links: [string, string][] = [
-    ['/painel', 'Início'], ['/construorca', 'ConstruOrça'], ['/orcamentos', 'Orçamentos'], ['/clientes', 'Clientes'], ['/precos', 'Preços'],
+    ['/painel', 'Início'], ['/construorca', 'ConstruOrça'], ['/orcamentos', 'Orçamentos'], ['/clientes', 'Clientes'], ['/precos', 'Preços'], ['/treinamento', 'Treinamento'],
     ['/minha-assinatura', 'Assinatura'], ...(eu.admin ? [['/admin', 'Admin'] as [string, string]] : []),
   ]
   return (

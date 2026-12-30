@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const PRIVADAS = /^\/(painel|construorca|construorca-app|orcamentos|clientes|precos|minha-assinatura|conta|avisos|admin)(\/|$)/
+const PRIVADAS = /^\/(painel|construorca|construorca-app|orcamentos|clientes|precos|treinamento|minha-assinatura|conta|avisos|admin)(\/|$)/
 
 export async function proxy(request: NextRequest) {
   const caminho = request.nextUrl.pathname
