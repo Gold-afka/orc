@@ -8,7 +8,7 @@ export const metadata = { title: 'Criar conta' }
 
 export default function Cadastro() {
   return (
-    <Caixa titulo="Comece seus 30 dias grátis" texto="Acesso completo, sem cartão e sem cobrança automática."
+    <Caixa titulo="Comece seus 15 dias grátis" texto="Acesso completo, sem cartão e sem cobrança automática. Depois da degustação, você ou sua empresa compra um plano para continuar usando."
       rodape={<>Já tem conta? <Link className="font-semibold underline" href="/login">Entrar</Link></>}>
       <Formulario acao={cadastrar} botao="Criar minha conta">
         <Campo rotulo="Nome completo" name="nome" autoComplete="name" required maxLength={120} />

@@ -15,6 +15,12 @@ export default async function Painel() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="tit">Olá, {eu.nome.split(' ')[0]}</h1>
       </div>
+      {eu.situacao === 'trial' && eu.acesso && !eu.admin && (
+        <p className="mt-4 rounded-xl bg-laranja/15 px-4 py-3">
+          <strong>Degustação grátis até {data(eu.vencimento)}.</strong> Depois dessa data, é preciso comprar um plano para continuar usando.{' '}
+          <Link href="/minha-assinatura" className="font-semibold underline">Ver planos</Link>
+        </p>
+      )}
       <div className="mt-5 grid gap-4 md:grid-cols-[1.5fr_1fr]">
         <section className="flex flex-col items-start rounded-xl bg-marinho p-5 text-white sm:p-6">
           <h2 className="text-xl font-bold">ConstruOrça completo</h2>

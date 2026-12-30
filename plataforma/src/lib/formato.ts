@@ -34,7 +34,7 @@ export const TIPOS: Record<string, string> = {
   engenheiro: 'Engenheiro', arquiteto: 'Arquiteto', construtor: 'Construtor', empreiteiro: 'Empreiteiro',
 }
 export const SITUACOES: Record<string, { nome: string; cor: string }> = {
-  trial: { nome: 'Teste grátis', cor: 'bg-marinho/10 text-marinho' },
+  trial: { nome: 'Degustação grátis', cor: 'bg-marinho/10 text-marinho' },
   active: { nome: 'Ativa', cor: 'bg-verde/15 text-verde-escuro' },
   overdue: { nome: 'Pagamento em atraso', cor: 'bg-alerta/10 text-alerta' },
   canceled: { nome: 'Cancelada', cor: 'bg-black/10 text-black/70' },

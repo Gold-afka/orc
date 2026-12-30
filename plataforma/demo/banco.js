@@ -37,7 +37,20 @@ export async function abrir() {
     await tx.exec(migracao)
     await exemplos(tx)
   })
+  else await quinzeDias()
   if (sessao.id && !(await raiz('select 1 from auth.users where id = $1', [sessao.id])).length) sessao.id = null
+}
+// Quem abriu a versão de teste quando a degustação era de 30 dias passa para 15, sem perder os dados.
+async function quinzeDias() {
+  const [{ antigo }] = await raiz(`select prosrc like '%30 days%' antigo from pg_proc where proname = 'sincronizar_usuario'`)
+  if (!antigo) return
+  const fn = migracao.match(/create function private\.sincronizar_usuario[\s\S]*?end \$\$;/)[0].replace('create function', 'create or replace function')
+  const [, anual] = migracao.match(/\('anual'.*'([^']+)'\)/)
+  await db.transaction(async (tx) => {
+    await tx.exec(fn)
+    await tx.query(`update plans set descricao = $1 where slug = 'anual'`, [anual])
+    await tx.exec(`update subscriptions set vencimento = least(vencimento, inicio + interval '15 days') where status = 'trial'`)
+  })
 }
 export async function reiniciar() {
   sessao.id = null
